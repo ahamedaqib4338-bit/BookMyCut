@@ -60,3 +60,12 @@ To add the NestJS and PostgreSQL backend, replace `store.ts` (reads) and `action
 - LKR 50 is added per booking. Platform revenue counts confirmed and completed bookings.
 - Salons on automatic confirmation offer both Instant and Request booking. Salons on manual approval offer Request only.
 - Pending requests hold their time slot. Cancelled and declined bookings release it and count as fully refunded.
+
+## Supabase (in progress)
+
+The app still runs on browser demo data. The real database is ready and the screens move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
+
+- `supabase/migrations` holds every table, access rule and function, in the order they were applied.
+- `supabase/seed.sql` loads the sample salons.
+- `supabase/tests/access.sql` tries to break the rules as each kind of user, then undoes itself. Run it in the SQL editor after changing a rule. It ends with an error on purpose, and that message contains the results.
+- Copy `.env.example` to `.env.local` and fill in the project's URL and publishable key.
