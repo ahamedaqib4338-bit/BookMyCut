@@ -16,7 +16,7 @@ const STEPS = [
 const REASONS = [
   { icon: ReceiptText, title: "Prices before you go", text: "Every service lists its price and duration in LKR. The only extra is a flat LKR 50 booking fee." },
   { icon: Clock, title: "Book at any hour", text: "No calling during opening hours or waiting on a reply to a message." },
-  { icon: ShieldCheck, title: "Salons we have reviewed", text: "Our team checks each salon's registration before it appears on the site." },
+  { icon: ShieldCheck, title: "Every salon is verified", text: "Our team checks the business, its owner and its premises before setting up a salon." },
 ];
 
 const TESTIMONIALS = [
@@ -175,7 +175,7 @@ export default function HomePage() {
             <div className="max-w-xl">
               <h2 className="font-display text-4xl sm:text-5xl">Your next appointment is waiting.</h2>
               <p className="mt-4 text-lg text-white/85">
-                Run a salon? Listing is free, and you keep the full price of every service.
+                Run a salon? We&apos;ll build your website for free, and you keep the full price of every service.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -183,12 +183,12 @@ export default function HomePage() {
                 Find a Salon
               </ButtonLink>
               <ButtonLink
-                href="/register-salon"
+                href="/for-salons"
                 variant="ghost"
                 size="lg"
                 className="border border-white/50 text-white"
               >
-                List your salon
+                Join as a salon
               </ButtonLink>
             </div>
           </div>

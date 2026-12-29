@@ -61,11 +61,9 @@ function Shell({ children }: { children: ReactNode }) {
     >
       {salon.status !== "approved" && (
         <p className="mb-8 rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900">
-          {salon.status === "pending"
-            ? "Your registration is being reviewed. Add your services and staff now so you're ready when it goes live."
-            : salon.status === "rejected"
-              ? "Your registration wasn't approved, so your salon isn't listed. Update your profile and contact the SalonConnect team."
-              : "Your salon is suspended and hidden from customers. Contact the SalonConnect team."}
+          {salon.status === "draft"
+            ? "The SalonConnect team is preparing your website. You can check your services and staff before it goes live."
+            : "Your salon is suspended and hidden from customers. Contact the SalonConnect team."}
         </p>
       )}
       {/* Remount on salon change so open forms never carry over to another salon. */}

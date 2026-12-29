@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "About" };
 
 const FACTS = [
   { title: "For customers", text: "Browse and compare for free. Each appointment adds one flat LKR 50 booking fee, shown before you pay." },
-  { title: "For salons", text: "Registration is free. You set your own services, prices and hours, and you receive the full service price." },
+  { title: "For salons", text: "We verify your business and build your website for you. You set your own prices and hours, and receive the full service price." },
   { title: "On your terms", text: "Salons choose between confirming bookings automatically and approving each request themselves." },
 ];
 
@@ -26,8 +26,8 @@ export default function AboutPage() {
             <ButtonLink href="/salons" size="lg">
               Find a Salon
             </ButtonLink>
-            <ButtonLink href="/register-salon" size="lg" variant="secondary">
-              List your salon
+            <ButtonLink href="/for-salons" size="lg" variant="secondary">
+              Join as a salon
             </ButtonLink>
           </div>
         </div>

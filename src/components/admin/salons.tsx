@@ -1,6 +1,6 @@
 "use client";
 
-import { Store } from "lucide-react";
+import { Plus, Store } from "lucide-react";
 import { useState } from "react";
 import { setSalonStatus } from "@/lib/actions";
 import { formatDate } from "@/lib/format";
@@ -37,36 +37,20 @@ export function SalonActions({ salon: s }: { salon: Salon }) {
         )}
       </>
     );
+  if (s.status === "draft") return null;
   return (
-    <>
-      <Button
-        size="sm"
-        aria-label={`${s.status === "suspended" ? "Reinstate" : "Approve"} ${s.name}`}
-        onClick={() => set("approved", `${s.name} is now live`)}
-      >
-        {s.status === "suspended" ? "Reinstate" : "Approve"}
-      </Button>
-      {s.status === "pending" && (
-        <Button
-          size="sm"
-          variant="danger"
-          aria-label={`Reject ${s.name}`}
-          onClick={() => set("rejected", `${s.name} was declined`)}
-        >
-          Reject
-        </Button>
-      )}
-    </>
+    <Button size="sm" aria-label={`Reinstate ${s.name}`} onClick={() => set("approved", `${s.name} is live again`)}>
+      Reinstate
+    </Button>
   );
 }
 
 type Filter = "all" | SalonStatus;
 const LABELS: Record<Filter, string> = {
   all: "All",
-  pending: "Awaiting approval",
+  draft: "Drafts",
   approved: "Live",
   suspended: "Suspended",
-  rejected: "Declined",
 };
 
 export function AdminSalons() {
@@ -80,7 +64,16 @@ export function AdminSalons() {
     .sort((a, b) => b.registeredOn.localeCompare(a.registeredOn));
   return (
     <>
-      <PageTitle title="Registered salons" />
+      <PageTitle
+        title="Salons"
+        action={
+          <ButtonLink href="/admin/salons/new">
+            <Plus className="size-4" /> Create salon
+          </ButtonLink>
+        }
+      >
+        Only administrators can add salons.
+      </PageTitle>
       <input
         type="search"
         aria-label="Search salons"
@@ -115,14 +108,22 @@ export function AdminSalons() {
             },
             { header: "Owner", cell: (s) => s.ownerName },
             { header: "City", cell: (s) => s.city },
-            { header: "Registered", cell: (s) => formatDate(s.registeredOn), className: "whitespace-nowrap" },
+            { header: "Added", cell: (s) => formatDate(s.registeredOn), className: "whitespace-nowrap" },
             { header: "Bookings", cell: (s) => bookings.filter((b) => b.salonId === s.id).length },
             { header: "Status", cell: (s) => <StatusBadge status={s.status} /> },
           ]}
           actions={(s) => (
             <>
-              <ButtonLink href={`/salons/${s.id}`} variant="ghost" size="sm" aria-label={`View ${s.name}`}>
+              <ButtonLink href={`/s/${s.id}`} variant="ghost" size="sm" aria-label={`View ${s.name} website`}>
                 View
+              </ButtonLink>
+              <ButtonLink
+                href={`/admin/salons/${s.id}/edit`}
+                variant="secondary"
+                size="sm"
+                aria-label={`Edit ${s.name}`}
+              >
+                {s.status === "draft" ? "Continue setup" : "Edit"}
               </ButtonLink>
               <SalonActions salon={s} />
             </>

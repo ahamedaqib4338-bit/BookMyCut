@@ -9,7 +9,7 @@ import { initials } from "@/lib/format";
 /* ---------- Buttons ---------- */
 
 const VARIANTS = {
-  primary: "bg-ink text-white hover:bg-rose",
+  primary: "bg-primary text-white hover:bg-primary-hover",
   secondary: "border border-line bg-white text-ink hover:border-ink",
   soft: "bg-blush text-rose hover:bg-petal",
   ghost: "text-muted hover:bg-sand hover:text-ink",
@@ -172,6 +172,7 @@ const STATUS: Record<BookingStatus | SalonStatus, [label: string, className: str
   completed: ["Completed", "bg-sky-50 text-sky-800 ring-sky-200"],
   cancelled: ["Cancelled", "bg-stone-100 text-stone-600 ring-stone-200"],
   rejected: ["Declined", "bg-red-50 text-red-800 ring-red-200"],
+  draft: ["Draft", "bg-amber-50 text-amber-800 ring-amber-200"],
   approved: ["Live", "bg-emerald-50 text-emerald-800 ring-emerald-200"],
   suspended: ["Suspended", "bg-stone-100 text-stone-600 ring-stone-200"],
 };

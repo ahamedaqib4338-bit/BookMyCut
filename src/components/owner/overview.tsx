@@ -26,8 +26,8 @@ export function OwnerOverview() {
         title={`Hello, ${salon.ownerName.split(" ")[0]}`}
         action={
           salon.status === "approved" && (
-            <ButtonLink href={`/salons/${salon.id}`} variant="secondary" size="sm">
-              View public page
+            <ButtonLink href={`/s/${salon.id}`} variant="secondary" size="sm">
+              View my website
             </ButtonLink>
           )
         }

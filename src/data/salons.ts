@@ -22,8 +22,8 @@ const review = (author: string, rating: number, service: string, text: string): 
 });
 
 function build(
-  base: Omit<Salon, "services" | "staff" | "featured" | "status" | "email" | "reviews"> &
-    Partial<Pick<Salon, "featured" | "status" | "reviews">>,
+  base: Omit<Salon, "services" | "staff" | "featured" | "status" | "email" | "reviews" | "theme" | "registrationNo" | "checks"> &
+    Partial<Pick<Salon, "featured" | "status" | "reviews" | "theme" | "checks">>,
   serviceRows: ServiceRow[],
   staffRows: StaffRow[],
 ): Salon {
@@ -48,7 +48,10 @@ function build(
     featured: false,
     status: "approved",
     reviews: [],
+    theme: "rose",
+    checks: { registration: true, owner: true, premises: true },
     ...base,
+    registrationNo: `DEMO-${base.id.toUpperCase()}`,
     email: `${base.id}@salonconnect.demo`,
     services,
     staff,
@@ -100,6 +103,7 @@ export const SALONS: Salon[] = [
   build(
     {
       id: "groom-room",
+      theme: "midnight",
       name: "The Groom Room",
       tagline: "Classic barbering, no rush, Colombo 03",
       description:
@@ -140,6 +144,7 @@ export const SALONS: Salon[] = [
   build(
     {
       id: "araliya",
+      theme: "sage",
       name: "Araliya Spa & Skin",
       tagline: "Quiet rooms and Ayurvedic oils on Havelock Road",
       description:
@@ -180,6 +185,7 @@ export const SALONS: Salon[] = [
   build(
     {
       id: "kandyan-bridal",
+      theme: "bronze",
       name: "Kandyan Bridal Studio",
       tagline: "Traditional and modern bridal dressing in the hill capital",
       description:
@@ -219,6 +225,7 @@ export const SALONS: Salon[] = [
   build(
     {
       id: "hantana",
+      theme: "terracotta",
       name: "Hantana Hair Co.",
       tagline: "Easygoing unisex cuts above Peradeniya Road",
       description:
@@ -259,6 +266,7 @@ export const SALONS: Salon[] = [
   build(
     {
       id: "lagoon-nails",
+      theme: "plum",
       name: "Lagoon Nail Bar",
       tagline: "Gels, art and pedicures near Negombo beach",
       description:
@@ -299,6 +307,7 @@ export const SALONS: Salon[] = [
   build(
     {
       id: "seabreeze",
+      theme: "ocean",
       name: "Seabreeze Salon & Spa",
       tagline: "Hair, skin and massage a short walk from the shore",
       description:
@@ -338,6 +347,7 @@ export const SALONS: Salon[] = [
   build(
     {
       id: "fort-fringe",
+      theme: "terracotta",
       name: "Fort & Fringe",
       tagline: "A small colour studio inside Galle Fort",
       description:
@@ -388,7 +398,8 @@ export const SALONS: Salon[] = [
       rating: 0,
       reviewCount: 0,
       bookingMode: "auto",
-      status: "pending",
+      status: "draft",
+      checks: { registration: true, owner: true, premises: false },
       registeredOn: "2026-12-26",
       hours: week("10:00", "21:00", [1]),
     },
@@ -402,39 +413,6 @@ export const SALONS: Salon[] = [
     [
       ["Gayani Weerasinghe", "Owner & Beautician", [0, 2, 3, 4, 5, 6], "10:00", "19:00"],
       ["Hansika Peris", "Stylist", [0, 2, 4, 5, 6], "12:00", "21:00", [0, 1, 3]],
-    ],
-  ),
-  build(
-    {
-      id: "mahaweli-mens",
-      name: "Mahaweli Men's Lounge",
-      tagline: "Modern grooming in Katugastota",
-      description:
-        "A two-chair grooming lounge offering fades, beard work and express facials, opening its books online for the first time.",
-      city: "Kandy",
-      area: "Katugastota",
-      address: "54 Kurunegala Road, Katugastota, Kandy",
-      phone: "081 555 0154",
-      ownerName: "Janith Karunaratne",
-      cover: IMG.clippers,
-      gallery: [IMG.barberCut, IMG.barberTools],
-      rating: 0,
-      reviewCount: 0,
-      bookingMode: "manual",
-      status: "pending",
-      registeredOn: "2026-12-28",
-      hours: week("09:00", "20:00"),
-    },
-    [
-      ["Haircut", "mens", 1300, 30, "Cut, wash and style."],
-      ["Fade & Line-up", "mens", 1700, 45, "Low, mid or high fade with a sharp line."],
-      ["Beard Sculpt", "mens", 900, 20, "Shape, trim and oil."],
-      ["Charcoal Facial", "skin", 2800, 45, "Oil control for active skin."],
-      ["Head Massage", "spa", 1500, 30, "Herbal oil head and neck massage."],
-    ],
-    [
-      ["Janith Karunaratne", "Owner & Barber", [0, 1, 2, 4, 5, 6], "09:00", "19:00"],
-      ["Sahan Wijeratne", "Barber", [0, 2, 3, 4, 5, 6], "11:00", "20:00", [0, 1, 2]],
     ],
   ),
 ];

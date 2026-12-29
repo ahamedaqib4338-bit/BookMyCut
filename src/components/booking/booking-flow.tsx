@@ -9,7 +9,7 @@ import { formatDate, formatDuration, formatTime, lkr, PLATFORM_FEE } from "@/lib
 import { useCurrentCustomer, useDb, useReady } from "@/lib/store";
 import type { Booking } from "@/lib/types";
 import { Photo } from "../photo";
-import { SalonUnavailable } from "../salon-profile";
+import { SalonUnavailable } from "../salon-sections";
 import { SlotPicker, type SlotValue } from "../slot-picker";
 import { Avatar, Button, ButtonLink, FormError, PageSkeleton, StatusBadge } from "../ui";
 import { GuestDetails } from "./guest-details";
@@ -36,7 +36,16 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
   );
 }
 
-export function BookingFlow({ salonId, initialService }: { salonId: string; initialService: string }) {
+export function BookingFlow({
+  salonId,
+  initialService,
+  home,
+}: {
+  salonId: string;
+  initialService: string;
+  /** Set on a salon's own website, so the flow never links out to other salons. */
+  home?: string;
+}) {
   const ready = useReady();
   const { salons } = useDb();
   const customer = useCurrentCustomer();
@@ -61,7 +70,7 @@ export function BookingFlow({ salonId, initialService }: { salonId: string; init
   }, [step, doneId]);
 
   if (!ready) return <PageSkeleton />;
-  if (!salon || salon.status !== "approved") return <SalonUnavailable />;
+  if (!salon || salon.status !== "approved") return <SalonUnavailable standalone={!!home} />;
 
   const go = (n: number) => {
     moved.current = true;
@@ -150,8 +159,8 @@ export function BookingFlow({ salonId, initialService }: { salonId: string; init
           </dl>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <ButtonLink href="/account">View my bookings</ButtonLink>
-            <ButtonLink href="/salons" variant="secondary">
-              Explore more salons
+            <ButtonLink href={home ?? "/salons"} variant="secondary">
+              {home ? `Back to ${done.salonName}` : "Explore more salons"}
             </ButtonLink>
           </div>
         </div>
@@ -178,7 +187,7 @@ export function BookingFlow({ salonId, initialService }: { salonId: string; init
   return (
     <div className="wrap py-8 lg:py-12">
       <Link
-        href={`/salons/${salon.id}`}
+        href={home ?? `/salons/${salon.id}`}
         className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink"
       >
         <ArrowLeft className="size-4" /> {salon.name}

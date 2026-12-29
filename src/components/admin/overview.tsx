@@ -1,23 +1,31 @@
 "use client";
 
-import { BadgeCheck, MapPin } from "lucide-react";
+import { Inbox, Plus } from "lucide-react";
 import { isEarning } from "@/lib/actions";
-import { formatDate, lkr, PLATFORM_FEE } from "@/lib/format";
+import { lkr, PLATFORM_FEE } from "@/lib/format";
+import { salonProblems } from "@/lib/salon-rules";
 import { useDb } from "@/lib/store";
 import { PageTitle, Stats } from "../dashboard-shell";
 import { DashboardOverviewSection } from "../overview-section";
-import { Photo } from "../photo";
 import { ButtonLink, EmptyState } from "../ui";
 import { BookingTable, newestFirst } from "./bookings";
-import { SalonActions } from "./salons";
+import { EnquiryList } from "./enquiries";
 
 export function AdminOverview() {
-  const { salons, customers, bookings } = useDb();
-  const pending = salons.filter((s) => s.status === "pending");
+  const { salons, customers, bookings, enquiries } = useDb();
+  const waiting = enquiries.filter((e) => e.status === "new");
+  const drafts = salons.filter((s) => s.status === "draft");
   const earning = bookings.filter(isEarning);
   return (
     <>
-      <PageTitle title="Platform overview" />
+      <PageTitle
+        title="Platform overview"
+        action={
+          <ButtonLink href="/admin/salons/new">
+            <Plus className="size-4" /> Create salon
+          </ButtonLink>
+        }
+      />
       <Stats
         items={[
           {
@@ -35,39 +43,45 @@ export function AdminOverview() {
         ]}
       />
       <div className="mt-10 space-y-10">
-        <DashboardOverviewSection title="Salon approval requests" href="/admin/salons">
-          {pending.length ? (
-            <ul className="grid gap-4 xl:grid-cols-2">
-              {pending.map((s) => (
-                <li key={s.id} className="card flex flex-col gap-5 p-5 sm:flex-row">
-                  <div className="relative h-32 shrink-0 overflow-hidden rounded-2xl bg-sand sm:h-auto sm:w-32">
-                    <Photo src={s.cover} alt="" sizes="(max-width: 640px) 100vw, 128px" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-display text-xl">{s.name}</h3>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
-                      <MapPin className="size-3.5" /> {s.area}, {s.city}
-                    </p>
-                    <p className="mt-2 line-clamp-2 text-sm">{s.description}</p>
-                    <p className="mt-2 text-sm text-muted">
-                      {s.ownerName}, registered {formatDate(s.registeredOn)}
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <SalonActions salon={s} />
-                      <ButtonLink href={`/salons/${s.id}`} variant="ghost" size="sm">
-                        Preview
-                      </ButtonLink>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+        <DashboardOverviewSection title="Salons asking to join" href="/admin/enquiries">
+          {waiting.length ? (
+            <EnquiryList items={waiting.slice(0, 4)} />
           ) : (
-            <EmptyState icon={BadgeCheck} title="No salons waiting">
-              New registrations will appear here for review.
+            <EmptyState icon={Inbox} title="No new enquiries">
+              Salons that ask to join will appear here.
             </EmptyState>
           )}
         </DashboardOverviewSection>
+        {drafts.length > 0 && (
+          <DashboardOverviewSection title="Unfinished websites" href="/admin/salons">
+            <ul className="card divide-y divide-line">
+              {drafts.map((s) => {
+                const left = salonProblems(
+                  s,
+                  salons.filter((o) => o.id !== s.id),
+                ).length;
+                return (
+                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-5">
+                    <div>
+                      <p className="font-medium">{s.name}</p>
+                      <p className="text-sm text-muted">
+                        {left ? `${left} ${left === 1 ? "thing" : "things"} left before it can go live` : "Ready to publish"}
+                      </p>
+                    </div>
+                    <ButtonLink
+                      href={`/admin/salons/${s.id}/edit`}
+                      variant="secondary"
+                      size="sm"
+                      aria-label={`Continue ${s.name}`}
+                    >
+                      Continue setup
+                    </ButtonLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </DashboardOverviewSection>
+        )}
         <DashboardOverviewSection title="Recent bookings" href="/admin/bookings">
           <BookingTable rows={newestFirst(bookings).slice(0, 8)} />
         </DashboardOverviewSection>

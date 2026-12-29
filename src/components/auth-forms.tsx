@@ -6,9 +6,8 @@ import { ArrowRight } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { CITIES } from "@/data/categories";
 import { ADMIN_EMAIL } from "@/data/seed";
-import { HOME, login, registerSalon, signUpCustomer } from "@/lib/actions";
+import { HOME, login, signUpCustomer } from "@/lib/actions";
 import { isEmail, isPhone } from "@/lib/format";
-import type { BookingMode } from "@/lib/types";
 import { toast } from "./toast";
 import { Button, Field, FormError, inputClass, type Errors } from "./ui";
 
@@ -32,8 +31,8 @@ const CitySelect = () => (
   </select>
 );
 
-const Shell = ({ title, intro, wide, children }: { title: string; intro: ReactNode; wide?: boolean; children: ReactNode }) => (
-  <div className={`wrap py-14 lg:py-20 ${wide ? "max-w-3xl" : "max-w-lg"}`}>
+const Shell = ({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) => (
+  <div className="wrap max-w-lg py-14 lg:py-20">
     <h1 className="font-display text-4xl sm:text-5xl">{title}</h1>
     <p className="mt-3 text-muted">{intro}</p>
     <div className="card mt-8 p-6 shadow-card sm:p-8">{children}</div>
@@ -127,8 +126,8 @@ export function SignUpForm() {
       intro={
         <>
           Own a salon?{" "}
-          <Link href="/register-salon" className={linkClass}>
-            List it for free
+          <Link href="/for-salons" className={linkClass}>
+            Ask to join
           </Link>
         </>
       }
@@ -185,97 +184,6 @@ export function SignUpForm() {
         <Button type="submit" size="lg" className="w-full">
           Sign Up
         </Button>
-      </form>
-    </Shell>
-  );
-}
-
-export function RegisterSalonForm() {
-  const router = useRouter();
-  const [errors, setErrors] = useState<Errors>({});
-  return (
-    <Shell
-      wide
-      title="List your salon"
-      intro="Registration is free and you keep the full price of every service. Our team reviews each new salon before it goes live."
-    >
-      <form
-        noValidate
-        className="grid gap-5 sm:grid-cols-2"
-        onSubmit={(e) => {
-          const f = values(e);
-          const next: Errors = {
-            name: min(f.name, 2, "Enter your salon's name"),
-            ownerName: min(f.ownerName, 2, "Enter the owner's name"),
-            email: checks.email(f.email),
-            phone: checks.phone(f.phone),
-            area: min(f.area, 2, "Enter a neighbourhood"),
-            address: min(f.address, 5, "Enter the street address"),
-            description: min(f.description, 20, "Write at least 20 characters"),
-          };
-          if (!hasErrors(next)) {
-            const t = (k: string) => f[k].trim();
-            const result = registerSalon({
-              name: t("name"),
-              ownerName: t("ownerName"),
-              email: t("email"),
-              phone: t("phone"),
-              city: f.city,
-              area: t("area"),
-              address: t("address"),
-              description: t("description"),
-              bookingMode: f.bookingMode as BookingMode,
-            });
-            if (result.ok) {
-              toast("Registration received. Add your services while you wait.");
-              return router.push("/owner");
-            }
-            next.form = result.error;
-          }
-          setErrors(next);
-        }}
-      >
-        <Field label="Salon name" error={errors.name}>
-          <input name="name" className={inputClass} />
-        </Field>
-        <Field label="Owner's name" error={errors.ownerName}>
-          <input name="ownerName" autoComplete="name" className={inputClass} />
-        </Field>
-        <Field label="Business email" error={errors.email}>
-          <input name="email" type="email" autoComplete="email" className={inputClass} />
-        </Field>
-        <Field label="Phone" error={errors.phone}>
-          <input name="phone" type="tel" autoComplete="tel" placeholder="011 234 5678" className={inputClass} />
-        </Field>
-        <Field label="City">
-          <CitySelect />
-        </Field>
-        <Field label="Area" error={errors.area}>
-          <input name="area" placeholder="Colombo 05" className={inputClass} />
-        </Field>
-        <Field label="Address" error={errors.address} className="sm:col-span-2">
-          <input name="address" autoComplete="street-address" className={inputClass} />
-        </Field>
-        <Field label="Description" error={errors.description} className="sm:col-span-2">
-          <textarea
-            name="description"
-            rows={4}
-            placeholder="What are you known for? What can customers expect?"
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Booking confirmation" hint="You can change this at any time." className="sm:col-span-2">
-          <select name="bookingMode" className={inputClass}>
-            <option value="auto">Confirm bookings automatically</option>
-            <option value="manual">I&apos;ll approve each booking</option>
-          </select>
-        </Field>
-        <div className="space-y-4 sm:col-span-2">
-          <FormError>{errors.form}</FormError>
-          <Button type="submit" size="lg">
-            Submit for approval
-          </Button>
-        </div>
       </form>
     </Shell>
   );

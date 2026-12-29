@@ -30,17 +30,24 @@ Use the **Demo** button at the bottom right to switch role, or log in with any p
 1. As a guest, search for a salon and book a service at Sandali Hair & Beauty. Choose **Request Booking**.
 2. Switch to Salon owner and accept the request.
 3. Switch to Customer and see it confirmed. Reschedule or cancel it.
-4. Switch to Administrator, approve a waiting salon, then find it under Explore Salons.
+4. Switch to Administrator, open an enquiry and choose **Create website**. Finish the steps and publish, then open the salon's new site.
 
 Two browser windows stay in sync, so the customer and owner can be shown side by side.
+
+## How salons are added
+
+Only administrators create salons. A salon asks to join on **For Salons**, and the enquiry lands in the admin dashboard. The builder at `/admin/salons/new` collects the business, website, hours, services and team. Publishing needs three verification checks: business registration, owner's identity and premises.
+
+One record then produces the salon's own website (`/s/web-address`), its booking page, its marketplace listing and the owner's login. Owners can edit most of their site, but not the verified name, address or login email.
 
 ## How it's organised
 
 ```
-src/app          Routes: (site) customer pages, owner, admin
+src/app          Routes: (site) marketplace, s/[slug] salon websites, owner, admin
 src/components   UI, grouped by booking, owner and admin
 src/data         Sample salons, categories, images and seeded bookings
 src/lib/types    Domain model
+src/lib/salon-rules  What a salon needs before it can go live
 src/lib/actions  Every write (book, approve, edit...)
 src/lib/store    Reads and localStorage persistence
 src/lib/availability  Slot calculation

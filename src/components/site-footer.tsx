@@ -13,7 +13,7 @@ const COLUMNS = [
     links: [
       { label: "About us", href: "/about" },
       { label: "How it works", href: "/#how-it-works" },
-      { label: "List your salon", href: "/register-salon" },
+      { label: "For salons", href: "/for-salons" },
       { label: "Login", href: "/login" },
       { label: "Sign up", href: "/signup" },
     ],

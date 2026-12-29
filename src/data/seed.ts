@@ -1,9 +1,9 @@
-import type { Booking, BookingStatus, Customer, Database } from "@/lib/types";
+import type { Booking, BookingStatus, Customer, Database, Enquiry } from "@/lib/types";
 import { getSlots, staffForService } from "@/lib/availability";
 import { addDays, nowMinutes, PLATFORM_FEE, todayKey, toMinutes } from "@/lib/format";
 import { SALONS } from "./salons";
 
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 export const DEMO_CUSTOMER_ID = "c1";
 export const DEMO_SALON_ID = "sandali";
 export const ADMIN_EMAIL = "admin@salonconnect.demo";
@@ -31,12 +31,38 @@ const CUSTOMERS: Customer[] = [
   customer("c10", "Senuri Kodikara", "071 555 0110", "Galle", "2026-09-03"),
 ];
 
+const ENQUIRIES: Enquiry[] = [
+  {
+    id: "e1",
+    salonName: "Mahaweli Men's Lounge",
+    contactName: "Janith Karunaratne",
+    phone: "081 555 0154",
+    email: "janith@salonconnect.demo",
+    city: "Kandy",
+    message: "Two-chair barbershop in Katugastota. We take bookings by phone now and lose a lot of calls on weekends.",
+    createdOn: "2026-12-28",
+    status: "new",
+  },
+  {
+    id: "e2",
+    salonName: "Ocean Glow Beauty",
+    contactName: "Piumi Liyanage",
+    phone: "091 555 0162",
+    email: "piumi@salonconnect.demo",
+    city: "Galle",
+    message: "Facials, waxing and bridal makeup near Unawatuna. Many of our customers are tourists.",
+    createdOn: "2026-12-27",
+    status: "new",
+  },
+];
+
 /** Date-free data, safe to render on the server. */
 export const STATIC_DB: Database = {
   version: DB_VERSION,
   salons: SALONS,
   customers: CUSTOMERS,
   bookings: [],
+  enquiries: ENQUIRIES,
   session: null,
 };
 

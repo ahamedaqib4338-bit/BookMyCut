@@ -1,11 +1,10 @@
 "use client";
 
-import type { Booking, BookingStatus, Customer, Role, Salon, SalonStatus, Service, Staff } from "./types";
+import type { Booking, BookingStatus, Customer, Enquiry, Role, Salon, SalonStatus, Service, Staff } from "./types";
 import { getSlots, staffForService } from "./availability";
 import { addDays, PLATFORM_FEE, todayKey } from "./format";
 import { getDb, setDb } from "./store";
 import { ADMIN_EMAIL, DEMO_CUSTOMER_ID, DEMO_SALON_ID } from "@/data/seed";
-import { IMG } from "@/data/images";
 
 type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const fail = (error: string) => ({ ok: false as const, error });
@@ -167,31 +166,29 @@ export function rescheduleBooking(id: string, date: string, time: string): Resul
 
 /* ---------- Salons ---------- */
 
-export function registerSalon(
-  input: Pick<Salon, "name" | "ownerName" | "email" | "phone" | "city" | "area" | "address" | "description" | "bookingMode">,
-): Result<string> {
-  if (emailTaken(input.email)) return fail("An account with this email already exists. Try logging in.");
-  const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const id = newId(slug || "salon");
-  const salon: Salon = {
-    ...input,
-    id,
-    tagline: `New on SalonConnect in ${input.area}`,
-    cover: IMG.brightSalon,
-    gallery: [IMG.hairTools, IMG.roundBrush],
-    rating: 0,
-    reviewCount: 0,
-    reviews: [],
-    featured: false,
-    hours: Array.from({ length: 7 }, (_, d) => ({ open: "09:00", close: "18:00", closed: d === 0 })),
-    services: [],
-    staff: [],
-    status: "pending",
-    registeredOn: todayKey(),
-  };
-  setDb((db) => ({ ...db, salons: [...db.salons, salon], session: { role: "owner", salonId: id } }));
-  return { ok: true, value: id };
+/**
+ * Creates or updates a salon from the admin website builder. Its site at /s/{id}, marketplace
+ * listing and owner login all come from this one record. The caller validates with `salonProblems`.
+ */
+export function saveSalon(salon: Salon, isNew: boolean, enquiryId?: string): Result {
+  if (isNew && getDb().salons.some((s) => s.id === salon.id)) return fail("That web address is already in use.");
+  if (salon.email && emailTaken(salon.email, salon.id)) return fail("That email already belongs to another account.");
+  setDb((db) => ({
+    ...db,
+    salons: upsert(db.salons, salon),
+    enquiries: db.enquiries.map((e) => (e.id === enquiryId ? { ...e, status: "accepted" } : e)),
+  }));
+  return { ok: true, value: undefined };
 }
+
+export const sendEnquiry = (input: Omit<Enquiry, "id" | "createdOn" | "status">) =>
+  setDb((db) => ({
+    ...db,
+    enquiries: [{ ...input, id: newId("e"), createdOn: todayKey(), status: "new" }, ...db.enquiries],
+  }));
+
+export const setEnquiryStatus = (id: string, status: Enquiry["status"]) =>
+  setDb((db) => ({ ...db, enquiries: db.enquiries.map((e) => (e.id === id ? { ...e, status } : e)) }));
 
 export function updateSalon(id: string, patch: Partial<Salon>): Result {
   if (patch.email && emailTaken(patch.email, id)) return fail("That email is already in use.");

@@ -11,7 +11,9 @@ export type CategoryId =
   | "spa";
 
 export type BookingMode = "auto" | "manual";
-export type SalonStatus = "pending" | "approved" | "rejected" | "suspended";
+/** Only administrators create salons. A draft is hidden until its checks pass and it is published. */
+export type SalonStatus = "draft" | "approved" | "suspended";
+export type ThemeId = "rose" | "sage" | "ocean" | "plum" | "terracotta" | "bronze" | "midnight";
 export type BookingStatus = "pending" | "confirmed" | "completed" | "cancelled" | "rejected";
 
 export interface Service {
@@ -49,7 +51,28 @@ export interface Review {
   service: string;
 }
 
+/** What an administrator confirms before a salon can go live. */
+export interface SalonChecks {
+  registration: boolean;
+  owner: boolean;
+  premises: boolean;
+}
+
+/** A salon asking to join. An administrator turns it into a website or declines it. */
+export interface Enquiry {
+  id: string;
+  salonName: string;
+  contactName: string;
+  phone: string;
+  email: string;
+  city: string;
+  message: string;
+  createdOn: string;
+  status: "new" | "accepted" | "declined";
+}
+
 export interface Salon {
+  /** Also the web address: /s/{id}. Fixed once created so shared links keep working. */
   id: string;
   name: string;
   tagline: string;
@@ -71,6 +94,9 @@ export interface Salon {
   services: Service[];
   staff: Staff[];
   bookingMode: BookingMode;
+  theme: ThemeId;
+  registrationNo: string;
+  checks: SalonChecks;
   status: SalonStatus;
   registeredOn: string;
 }
@@ -121,5 +147,6 @@ export interface Database {
   salons: Salon[];
   customers: Customer[];
   bookings: Booking[];
+  enquiries: Enquiry[];
   session: Session;
 }
