@@ -99,9 +99,33 @@ declare
     ['admin','everything was logged','select string_agg(action, '', '' order by id) from public.audit_log','salon created, salon published, salon edited, salon suspended, customer suspended'],
     ['admin','log cannot be edited','update public.audit_log set action = ''x''','!permission denied'],
     ['admin','log cannot be deleted','delete from public.audit_log','!permission denied'],
-    ['ann','cannot read the log','select count(*) from public.audit_log','0']
+    ['ann','cannot read the log','select count(*) from public.audit_log','0'],
+    ['admin','removes an owner''s access','select public.remove_owner_access($sandali)::text',''],
+    ['owner','sees nothing afterwards','select count(*) from public.bookings','0'],
+    ['admin1','cannot invite without the code','select public.create_invitation($sandali)','!Only administrators'],
+    ['ann','cannot invite','select public.create_invitation($sandali)','!Only administrators'],
+    ['anon','cannot invite','select public.create_invitation($sandali)','!permission denied'],
+    ['admin','cannot invite to a draft','select public.create_invitation($draft)','!Publish the salon'],
+    ['admin','old invitation','select public.create_invitation($sandali)','*'],
+    ['admin','new invitation','select public.create_invitation($sandali)','*'],
+    ['anon','replaced link stops working','select count(*) from public.invitation_details($oldtoken)','0'],
+    ['anon','link shows the salon','select salon_name || '' '' || email from public.invitation_details($token)','Sandali Hair & Beauty sandali@salonconnect.demo'],
+    ['anon','guessing shows nothing','select count(*) from public.invitation_details(''abc'')','0'],
+    ['anon','cannot accept signed out','select public.accept_invitation($token)','!permission denied'],
+    ['admin','link hash is unreadable','select token_hash from public.invitations','!permission denied'],
+    ['ben','cannot see invitations','select count(*) from public.invitations','0'],
+    ['ben','cannot use someone else''s link','select public.accept_invitation($token)','!different email'],
+    ['postgres','owner signs up','with x as (update auth.users set email = ''Sandali@salonconnect.demo'' where id = $owner returning 1) select count(*) from x','1'],
+    ['owner','unconfirmed email refused','select public.accept_invitation($token)','!different email'],
+    ['postgres','owner confirms','with x as (update auth.users set email_confirmed_at = now() where id = $owner returning 1) select count(*) from x','1'],
+    ['postgres','link expires','with x as (update public.invitations set expires_at = now() returning 1) select count(*) from x','1'],
+    ['owner','expired link refused','select public.accept_invitation($token)','!expired'],
+    ['postgres','link valid again','with x as (update public.invitations set expires_at = now() + interval ''1 day'' returning 1) select count(*) from x','1'],
+    ['owner','accepts','select public.accept_invitation($token)','sandali'],
+    ['owner','has the salon back','select (count(*) > 0)::text from public.bookings','true'],
+    ['owner','link works once','select public.accept_invitation($token)','!already used']
   ];
-  sql text; ok boolean;
+  sql text; ok boolean; token text := ''; oldtoken text := '';
 begin
   d := d + ((3 - extract(dow from d)::int + 6) % 7) + 1; -- next Wednesday
   for k, id in select * from jsonb_each_text(people) loop
@@ -116,6 +140,9 @@ begin
   foreach c slice 1 in array tests loop
     n := n + 1; who := c[1]; sql := c[3];
     perform set_config('role', 'postgres', true);
+    sql := replace(sql, '$oldtoken', quote_literal(oldtoken));
+    sql := replace(sql, '$token', quote_literal(token));
+    sql := replace(sql, '$owner', quote_literal(people->>'owner'));
     sql := replace(sql, '$json', quote_literal(draft));
     sql := replace(sql, '$wed', quote_literal(d));
     sql := replace(sql, '$annfirst', quote_literal(coalesce((select b.id::text from public.bookings b where customer_id = (people->>'ann')::uuid and start_time = '10:00' and price = 4500), '00000000-0000-4000-8000-000000000000')));
@@ -139,7 +166,8 @@ begin
       v := coalesce(v, '');
     exception when others then v := '!' || sqlerrm;
     end;
-    ok := case when c[4] like '!%' then v like '!%' || substr(c[4], 2) || '%' else v = c[4] end;
+    if c[4] = '*' and v not like '!%' then oldtoken := token; token := v; end if;
+    ok := case when c[4] = '*' then length(v) = 64 when c[4] like '!%' then v like '!%' || substr(c[4], 2) || '%' else v = c[4] end;
     if ok then passed := passed + 1; else fails := fails || format(E'\n- %s: %s | wanted %s | got %s', who, c[2], c[4], v); end if;
   end loop;
   perform set_config('role', 'postgres', true);

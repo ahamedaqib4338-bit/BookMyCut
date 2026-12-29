@@ -20,6 +20,7 @@ NestJS is not needed for this. Rules that must not be bypassed live in the datab
 | `salon_hours`, `services`, `staff`, `staff_services` | Opening hours, menu, team, who does what | Same as `salons` |
 | `profiles` | Customer name, phone, city | That customer and admins |
 | `salon_members` | Which login manages which salon | That owner and admins |
+| `invitations` | Unused owner links, stored as a hash | Admins, without the hash |
 | `admins` | Which logins are administrators | Admins |
 | `bookings` | Appointments, with the price and names copied at booking time | That customer, that salon, admins |
 | `reviews` | Ratings, each linked to a completed booking | Everyone |
@@ -48,10 +49,14 @@ Row Level Security is on for every table. On top of that:
 | Who | How they get in |
 | --- | --- |
 | Customer | Signs up with email and password, and confirms the email |
-| Salon owner | Gets an invitation when the salon is published, and chooses their own password |
+| Salon owner | Opens a private link that an admin creates once the salon is published, and chooses their own password |
 | Admin | Added by hand in Supabase, with an authenticator app code required at every login |
 
 There is one login page. The demo role switcher is removed.
+
+Owner links are copied and sent by the admin, for example over WhatsApp. Each works once, for 7 days, and only with the verified owner's email address. The database keeps a hash of the link, so it can't be read back. A salon has one owner login: when a new owner joins, the previous one loses access.
+
+Until stages 3 and 4, the login is real but the salons and bookings on screen still come from the browser. `src/components/session-sync.tsx` joins the two and is removed at the end.
 
 ## Photos
 
@@ -73,7 +78,7 @@ This touches most of the app: 28 files use the browser storage today, and they n
 
 ## Needed before real salons use it
 
-- **A domain and an email service.** Until then Supabase only emails members of your own Supabase team, so owner invitations and customer sign-ups won't reach anyone else.
+- **A domain and an email service.** Until then Supabase only emails members of your own Supabase team, so customers and owners can't confirm their address and finish signing up.
 - **A paid Supabase plan.** Free projects can be paused after about a week of low activity, and their backups can't be downloaded.
 - **A decision on payment.** Payment stays simulated in these stages. Real bookings need PayHere or similar, or pay-at-salon with another way to collect the LKR 50.
 - **A privacy policy and terms**, because real names and phone numbers will be stored.

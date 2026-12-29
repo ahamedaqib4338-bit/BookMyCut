@@ -198,6 +198,36 @@ export type Database = {
         }
         Relationships: []
       }
+      invitations: {
+        Row: {
+          created_at: string
+          expires_at: string
+          salon_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          salon_id: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          salon_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invitations_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: true
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           city: string
@@ -570,6 +600,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_invitation: { Args: { p_token: string }; Returns: string }
       book_appointment: {
         Args: {
           p_date: string
@@ -615,6 +646,16 @@ export type Database = {
           start_time: string
         }[]
       }
+      create_invitation: { Args: { p_salon: string }; Returns: string }
+      invitation_details: {
+        Args: { p_token: string }
+        Returns: {
+          email: string
+          owner_name: string
+          salon_name: string
+        }[]
+      }
+      remove_owner_access: { Args: { p_salon: string }; Returns: undefined }
       reschedule_booking: {
         Args: { p_booking: string; p_date: string; p_time: string }
         Returns: Database["public"]["Enums"]["booking_status"]

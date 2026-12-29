@@ -4,9 +4,6 @@ import { addDays, nowMinutes, PLATFORM_FEE, todayKey, toMinutes } from "@/lib/fo
 import { SALONS } from "./salons";
 
 export const DB_VERSION = 2;
-export const DEMO_CUSTOMER_ID = "c1";
-export const DEMO_SALON_ID = "sandali";
-export const ADMIN_EMAIL = "admin@salonconnect.demo";
 
 const customer = (id: string, name: string, phone: string, city: string, joinedOn: string): Customer => ({
   id,

@@ -1,10 +1,10 @@
 "use client";
 
-import type { Booking, BookingStatus, Customer, Enquiry, Role, Salon, SalonStatus, Service, Staff } from "./types";
+import type { Booking, BookingStatus, Customer, Enquiry, Salon, SalonStatus, Service, Session, Staff } from "./types";
 import { getSlots, staffForService } from "./availability";
 import { addDays, PLATFORM_FEE, todayKey } from "./format";
 import { getDb, setDb } from "./store";
-import { ADMIN_EMAIL, DEMO_CUSTOMER_ID, DEMO_SALON_ID } from "@/data/seed";
+import type { Viewer } from "./viewer";
 
 type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const fail = (error: string) => ({ ok: false as const, error });
@@ -13,67 +13,34 @@ export const newId = (prefix: string) => `${prefix}-${Math.random().toString(36)
 
 /* ---------- Session ---------- */
 
-export const HOME: Record<Role, string> = { customer: "/account", owner: "/owner", admin: "/admin" };
-
-export function switchRole(role: Role | null) {
-  setDb((db) => ({
-    ...db,
-    session:
-      role === "customer"
-        ? { role, customerId: DEMO_CUSTOMER_ID }
-        : role === "owner"
-          ? { role, salonId: DEMO_SALON_ID }
-          : role && { role },
-  }));
+/** Copies the real login into the browser store. See components/session-sync.tsx. */
+export function applyViewer(viewer: Viewer | null) {
+  setDb((db) => {
+    if (!viewer || viewer.needsCode) return db.session ? { ...db, session: null } : db;
+    const { id, name, email, phone, city, joinedOn, suspended, role, salons } = viewer;
+    if (role === "customer") {
+      const customer: Customer = { id, name, email, phone, city, joinedOn, status: suspended ? "suspended" : "active" };
+      return { ...db, customers: upsert(db.customers, customer), session: { role, customerId: id } };
+    }
+    const current = db.session?.role === "owner" ? db.session.salonId : "";
+    const session: Session =
+      role === "admin" ? { role } : { role, salonId: salons.some((s) => s.slug === current) ? current : salons[0].slug };
+    return { ...db, session };
+  });
 }
 
 export const viewAsSalon = (salonId: string) => setDb((db) => ({ ...db, session: { role: "owner", salonId } }));
-
-export function login(email: string): Result<Role> {
-  const e = email.trim().toLowerCase();
-  const db = getDb();
-  if (e === ADMIN_EMAIL) {
-    switchRole("admin");
-    return { ok: true, value: "admin" };
-  }
-  const customer = db.customers.find((c) => c.email.toLowerCase() === e);
-  if (customer) {
-    if (customer.status === "suspended") return fail("This account has been suspended. Please contact support.");
-    setDb((d) => ({ ...d, session: { role: "customer", customerId: customer.id } }));
-    return { ok: true, value: "customer" };
-  }
-  const salon = db.salons.find((s) => s.email.toLowerCase() === e);
-  if (salon) {
-    viewAsSalon(salon.id);
-    return { ok: true, value: "owner" };
-  }
-  return fail("We couldn't find an account with that email. Check it or sign up.");
-}
-
-export const logout = () => setDb((db) => ({ ...db, session: null }));
 
 const emailTaken = (email: string, exceptId?: string) => {
   const e = email.trim().toLowerCase();
   const db = getDb();
   return (
-    e === ADMIN_EMAIL ||
     db.customers.some((c) => c.id !== exceptId && c.email.toLowerCase() === e) ||
     db.salons.some((s) => s.id !== exceptId && s.email.toLowerCase() === e)
   );
 };
 
 /* ---------- Customers ---------- */
-
-export function signUpCustomer(input: Pick<Customer, "name" | "email" | "phone" | "city">): Result<string> {
-  if (emailTaken(input.email)) return fail("An account with this email already exists. Try logging in.");
-  const customer: Customer = { ...input, id: newId("c"), joinedOn: todayKey(), status: "active" };
-  setDb((db) => ({
-    ...db,
-    customers: [...db.customers, customer],
-    session: { role: "customer", customerId: customer.id },
-  }));
-  return { ok: true, value: customer.id };
-}
 
 export function updateCustomer(id: string, patch: Partial<Customer>): Result {
   if (patch.email && emailTaken(patch.email, id)) return fail("That email is already in use.");

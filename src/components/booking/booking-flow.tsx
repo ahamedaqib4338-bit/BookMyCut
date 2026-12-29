@@ -36,26 +36,57 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
   );
 }
 
-export function BookingFlow({
-  salonId,
-  initialService,
-  home,
-}: {
+/** Choices kept while a guest logs in or signs up. In localStorage because the email link opens a new tab. */
+interface Draft {
+  salonId: string;
+  savedAt: number;
+  serviceId: string;
+  staffId: string;
+  slot: SlotValue;
+  mode: Booking["type"] | null;
+}
+const DRAFT_KEY = "salonconnect-booking";
+const DRAFT_LIFE = 24 * 60 * 60 * 1000;
+
+function readDraft(salonId: string): Draft | null {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null") as Draft | null;
+    return draft?.salonId === salonId && Date.now() - draft.savedAt < DRAFT_LIFE ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeDraft(draft: Draft | null) {
+  try {
+    if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Storage blocked: the guest picks again after logging in.
+  }
+}
+
+interface FlowProps {
   salonId: string;
   initialService: string;
   /** Set on a salon's own website, so the flow never links out to other salons. */
   home?: string;
-}) {
-  const ready = useReady();
+}
+
+/** Waits for browser storage, so a saved draft can be the starting point. */
+export const BookingFlow = (props: FlowProps) => (useReady() ? <Flow {...props} /> : <PageSkeleton />);
+
+function Flow({ salonId, initialService, home }: FlowProps) {
   const { salons } = useDb();
   const customer = useCurrentCustomer();
   const salon = salons.find((s) => s.id === salonId);
 
-  const [step, setStep] = useState(0);
-  const [serviceId, setServiceId] = useState(initialService);
-  const [staffId, setStaffId] = useState(ANY);
-  const [slot, setSlot] = useState<SlotValue>({ date: "", time: "" });
-  const [mode, setMode] = useState<Booking["type"] | null>(null);
+  const [draft] = useState(() => readDraft(salonId));
+  const [step, setStep] = useState(draft && salon?.services.some((s) => s.id === draft.serviceId) ? 3 : 0);
+  const [serviceId, setServiceId] = useState(draft?.serviceId ?? initialService);
+  const [staffId, setStaffId] = useState(draft?.staffId ?? ANY);
+  const [slot, setSlot] = useState<SlotValue>(draft?.slot ?? { date: "", time: "" });
+  const [mode, setMode] = useState<Booking["type"] | null>(draft?.mode ?? null);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<Booking | null>(null);
@@ -69,7 +100,12 @@ export function BookingFlow({
     heading.current?.focus({ preventScroll: true });
   }, [step, doneId]);
 
-  if (!ready) return <PageSkeleton />;
+  // Used once: a later visit to this page starts fresh.
+  useEffect(() => storeDraft(null), []);
+  const saveDraft = () => {
+    storeDraft({ salonId, savedAt: Date.now(), serviceId, staffId, slot, mode });
+  };
+
   if (!salon || salon.status !== "approved") return <SalonUnavailable standalone={!!home} />;
 
   const go = (n: number) => {
@@ -333,7 +369,7 @@ export function BookingFlow({
                     Booking as <span className="font-medium text-ink">{customer.name}</span>, {customer.phone}
                   </p>
                 ) : (
-                  <GuestDetails />
+                  <GuestDetails next={`${home ?? `/salons/${salonId}`}/book`} onLeave={saveDraft} />
                 )}
               </>
             )}

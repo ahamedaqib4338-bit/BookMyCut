@@ -46,10 +46,6 @@ export function setDb(update: (db: Database) => Database) {
   listeners.forEach((l) => l());
 }
 
-export function resetDb() {
-  setDb((db) => ({ ...createSeed(), session: db.session?.role === "admin" ? db.session : null }));
-}
-
 // Keep other tabs in step, e.g. customer in one window and salon owner in another.
 function onStorage(e: StorageEvent) {
   if (e.key !== KEY && e.key !== null) return;
