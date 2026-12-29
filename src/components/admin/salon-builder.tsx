@@ -163,7 +163,7 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
           )
         }
       >
-        {isNew && "Enter the details once. The website, booking page and owner login are created for you."}
+        {isNew && "Enter the details once. The website and booking page are created for you."}
       </PageTitle>
 
       <ol className="flex gap-1.5 sm:mb-8 sm:gap-2" aria-label="Setup steps">
@@ -727,7 +727,7 @@ function Review({ salon, problems, go }: { salon: Salon; problems: Problem[]; go
 function Published({ salon }: { salon: Salon }) {
   const origin = window.location.origin;
   const url = `${origin}/s/${salon.id}`;
-  const message = `Hello ${salon.ownerName.split(" ")[0]}, your SalonConnect website is ready.\n\nWebsite: ${url}\nManage bookings: ${origin}/login\nLogin email: ${salon.email}`;
+  const message = `Hello ${salon.ownerName.split(" ")[0]}, your SalonConnect website is ready.\n\nWebsite: ${url}\n\nI'll send you a separate link to create your login.`;
   const copy = (text: string, what: string) =>
     navigator.clipboard.writeText(text).then(
       () => toast(`${what} copied`),

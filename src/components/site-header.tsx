@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
 import { useState } from "react";
-import { HOME, logout } from "@/lib/actions";
 import { useCurrentCustomer, useDb } from "@/lib/store";
+import { HOME } from "@/lib/viewer";
 import { Logo } from "./logo";
+import { signOut } from "./session-sync";
 import { Avatar, Button, ButtonLink } from "./ui";
 
 const LINKS = [
@@ -18,7 +19,6 @@ const LINKS = [
 
 export function SiteHeader() {
   const path = usePathname();
-  const router = useRouter();
   const { session, salons } = useDb();
   const customer = useCurrentCustomer();
   // Tied to the path, so any navigation closes the menu.
@@ -32,11 +32,6 @@ export function SiteHeader() {
       : session?.role === "admin"
         ? "Admin"
         : customer?.name;
-  const signOut = () => {
-    logout();
-    close();
-    router.push("/");
-  };
 
   const account = session ? (
     <>
@@ -48,7 +43,7 @@ export function SiteHeader() {
         <Avatar name={name ?? "?"} className="size-9 text-xs" />
         <span className="max-w-32 truncate">{session.role === "customer" ? "My bookings" : "Dashboard"}</span>
       </Link>
-      <Button variant="ghost" size="sm" onClick={signOut}>
+      <Button variant="ghost" size="sm" onClick={() => signOut()}>
         <LogOut className="size-4" /> Log out
       </Button>
     </>

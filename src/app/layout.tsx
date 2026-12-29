@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource/marcellus";
-import { DemoSwitcher } from "@/components/demo-switcher";
+import { SessionSync } from "@/components/session-sync";
 import { Toaster } from "@/components/toast";
 import "./globals.css";
 
@@ -16,7 +16,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-dvh flex-col font-sans">
         {children}
         <Toaster />
-        <DemoSwitcher />
+        <SessionSync />
       </body>
     </html>
   );

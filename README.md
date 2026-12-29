@@ -1,8 +1,10 @@
 # SalonConnect
 
-Interactive frontend prototype of a salon discovery and booking platform for Sri Lanka. All data is sample data kept in the browser. There is no backend, real sign-in or real payment.
+Salon discovery and booking platform for Sri Lanka, being moved from a browser-only demo to Supabase. Logins are real. Salons and bookings on screen are still sample data kept in the browser, and payment is simulated.
 
 ## Run it
+
+Copy `.env.example` to `.env.local` and fill it in first.
 
 ```bash
 npm install
@@ -13,26 +15,17 @@ Open http://localhost:3000. Other scripts: `npm run lint`, `npm run typecheck`, 
 
 Photos load from Unsplash, so presenting needs an internet connection.
 
-## Demo accounts
+## Logins
 
-Use the **Demo** button at the bottom right to switch role, or log in with any password of 6+ characters:
+Logins are real and use Supabase. There are no demo accounts on this branch; the `main` branch keeps the demo with its role switcher.
 
-| Role | Email |
-| --- | --- |
-| Customer | nethmi@salonconnect.demo |
-| Salon owner | sandali@salonconnect.demo |
-| Administrator | admin@salonconnect.demo |
+- **Customers** sign up at `/signup` and confirm their email.
+- **Salon owners** open a private link that an administrator creates under Admin > Owner logins.
+- **Administrators** sign up like a customer, then their user ID is added to the `admins` table by hand. They need an authenticator app code at every login.
 
-**Before a presentation**, choose Demo > Reset demo data. Sample appointments are dated relative to the day the data was created, so a reset makes "today" busy again.
+Until the project has its own email service, Supabase only sends email to members of its own team.
 
-## Suggested walkthrough
-
-1. As a guest, search for a salon and book a service at Sandali Hair & Beauty. Choose **Request Booking**.
-2. Switch to Salon owner and accept the request.
-3. Switch to Customer and see it confirmed. Reschedule or cancel it.
-4. Switch to Administrator, open an enquiry and choose **Create website**. Finish the steps and publish, then open the salon's new site.
-
-Two browser windows stay in sync, so the customer and owner can be shown side by side.
+To present the platform, use the `main` branch: it has the role switcher and a walkthrough.
 
 ## How salons are added
 
@@ -53,10 +46,19 @@ src/lib/store    Reads and localStorage persistence
 src/lib/availability  Slot calculation
 ```
 
-To add the NestJS and PostgreSQL backend, replace `store.ts` (reads) and `actions.ts` (writes) with API calls. Pricing, slot checks and role permissions must then be enforced on the server; here they only run in the browser.
+`src/lib/auth.ts` checks who is signed in on the server, and `src/proxy.ts` keeps logins fresh.
 
 ## Prototype rules
 
 - LKR 50 is added per booking. Platform revenue counts confirmed and completed bookings.
 - Salons on automatic confirmation offer both Instant and Request booking. Salons on manual approval offer Request only.
 - Pending requests hold their time slot. Cancelled and declined bookings release it and count as fully refunded.
+
+## Supabase (in progress)
+
+Logins are real. Salons and bookings on screen still come from browser demo data, and move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
+
+- `supabase/migrations` holds every table, access rule and function, in the order they were applied.
+- `supabase/seed.sql` loads the sample salons.
+- `supabase/tests/access.sql` tries to break the rules as each kind of user, then undoes itself. Run it in the SQL editor after changing a rule. It ends with an error on purpose, and that message contains the results.
+- Copy `.env.example` to `.env.local` and fill in the project's URL and publishable key.

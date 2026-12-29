@@ -5,11 +5,13 @@ import { CalendarHeart, CalendarPlus, History, Pencil } from "lucide-react";
 import { useState } from "react";
 import { CITIES } from "@/data/categories";
 import { isUpcoming, rescheduleBooking, setBookingStatus, updateCustomer } from "@/lib/actions";
-import { formatDate, formatTime, isEmail, isPhone, lkr } from "@/lib/format";
+import { formatDate, formatTime, isPhone, lkr } from "@/lib/format";
 import { useCurrentCustomer, useDb } from "@/lib/store";
+import { createClient } from "@/lib/supabase/client";
 import type { Booking, Customer } from "@/lib/types";
-import { RequireRole } from "./dashboard-shell";
+import type { Viewer } from "@/lib/viewer";
 import { Photo } from "./photo";
+import { WithViewer } from "./session-sync";
 import { SlotPicker, type SlotValue } from "./slot-picker";
 import { toast } from "./toast";
 import {
@@ -27,10 +29,17 @@ import {
   type Errors,
 } from "./ui";
 
-export const CustomerDashboard = () => (
-  <RequireRole role="customer">
+export const CustomerDashboard = ({ viewer }: { viewer: Viewer }) => (
+  <WithViewer viewer={viewer}>
+    {viewer.suspended && (
+      <p className="wrap mt-8">
+        <span className="block rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900">
+          This account is suspended, so it can&apos;t make new bookings. Contact the SalonConnect team.
+        </span>
+      </p>
+    )}
     <Dashboard />
-  </RequireRole>
+  </WithViewer>
 );
 
 const PAYMENT_NOTE: Record<Booking["status"], string> = {
@@ -76,6 +85,9 @@ function Dashboard() {
         <Button variant="secondary" size="sm" className="mt-6" onClick={() => setEditing(true)}>
           <Pencil className="size-3.5" /> Edit profile
         </Button>
+        <Link href="/forgot-password" className="mt-4 block text-sm text-rose underline-offset-4 hover:underline">
+          Change password
+        </Link>
       </aside>
 
       <div className="min-w-0">
@@ -251,40 +263,36 @@ function Reschedule({ booking, onClose }: { booking: Booking; onClose: () => voi
 
 function ProfileForm({ customer, onClose }: { customer: Customer; onClose: () => void }) {
   const [errors, setErrors] = useState<Errors>({});
+  const [busy, setBusy] = useState(false);
   return (
     <Modal title="Edit profile" onClose={onClose}>
       <form
         noValidate
         className="space-y-5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+          const patch = { name: f.name.trim(), phone: f.phone.trim(), city: f.city };
           const next: Errors = {
-            name: f.name.trim().length < 2 ? "Enter your name" : undefined,
-            email: isEmail(f.email) ? undefined : "Enter a valid email address",
+            name: patch.name.length < 2 ? "Enter your name" : undefined,
             phone: isPhone(f.phone) ? undefined : "Use a Sri Lankan number like 077 123 4567",
           };
-          if (!Object.values(next).some(Boolean)) {
-            const result = updateCustomer(customer.id, {
-              name: f.name.trim(),
-              email: f.email.trim(),
-              phone: f.phone.trim(),
-              city: f.city,
-            });
-            if (result.ok) {
-              toast("Profile updated");
-              return onClose();
-            }
-            next.email = result.error;
-          }
           setErrors(next);
+          if (Object.values(next).some(Boolean)) return;
+          setBusy(true);
+          const { error } = await createClient().from("profiles").update(patch).eq("id", customer.id);
+          setBusy(false);
+          if (error) return setErrors({ form: "We couldn't save your changes. Check your connection and try again." });
+          updateCustomer(customer.id, patch);
+          toast("Profile updated");
+          onClose();
         }}
       >
         <Field label="Full name" error={errors.name}>
           <input name="name" defaultValue={customer.name} className={inputClass} />
         </Field>
-        <Field label="Email" error={errors.email}>
-          <input name="email" type="email" defaultValue={customer.email} className={inputClass} />
+        <Field label="Email" hint="This is your login, so it can't be changed here.">
+          <input value={customer.email} disabled className={`${inputClass} bg-sand/60 text-muted`} />
         </Field>
         <Field label="Mobile number" error={errors.phone}>
           <input name="phone" type="tel" defaultValue={customer.phone} className={inputClass} />
@@ -296,8 +304,11 @@ function ProfileForm({ customer, onClose }: { customer: Customer; onClose: () =>
             ))}
           </select>
         </Field>
+        <FormError>{errors.form}</FormError>
         <div className="flex justify-end">
-          <Button type="submit">Save changes</Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : "Save changes"}
+          </Button>
         </div>
       </form>
     </Modal>

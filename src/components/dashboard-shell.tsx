@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { LogOut, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { logout, switchRole } from "@/lib/actions";
-import { useDb, useReady } from "@/lib/store";
-import type { Role } from "@/lib/types";
 import { Logo } from "./logo";
-import { Button, ButtonLink, PageSkeleton } from "./ui";
+import { signOut } from "./session-sync";
+import { Button } from "./ui";
 
 export interface NavItem {
   href: string;
@@ -17,40 +15,14 @@ export interface NavItem {
   badge?: number;
 }
 
-const ROLE_NAMES: Record<Role, string> = { customer: "customer", owner: "salon owner", admin: "administrator" };
-
-export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
-  const ready = useReady();
-  const { session } = useDb();
-  if (!ready) return <PageSkeleton />;
-  if (session?.role === role) return children;
-  return (
-    <div className="wrap flex max-w-lg flex-1 flex-col items-center justify-center py-24 text-center">
-      <h1 className="font-display text-4xl">Sign in to continue</h1>
-      <p className="mt-3 text-muted">This page is for {ROLE_NAMES[role]} accounts.</p>
-      <div className="mt-7 flex flex-wrap justify-center gap-3">
-        <Button onClick={() => switchRole(role)}>Open the demo {ROLE_NAMES[role]}</Button>
-        <ButtonLink href="/login" variant="secondary">
-          Login
-        </ButtonLink>
-      </div>
-    </div>
-  );
-}
-
 export function DashboardShell({ nav, header, children }: { nav: NavItem[]; header: ReactNode; children: ReactNode }) {
   const path = usePathname();
-  const router = useRouter();
-  const signOut = () => {
-    logout();
-    router.push("/");
-  };
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
       <aside className="border-b border-line bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-68 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-5 pt-5 lg:block lg:px-6 lg:pt-7">
           <Logo />
-          <Button variant="ghost" size="sm" className="lg:hidden" onClick={signOut}>
+          <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => signOut()}>
             <LogOut className="size-4" /> Log out
           </Button>
         </div>
@@ -74,7 +46,7 @@ export function DashboardShell({ nav, header, children }: { nav: NavItem[]; head
           ))}
         </nav>
         <div className="mt-auto hidden p-4 lg:block">
-          <Button variant="ghost" size="sm" onClick={signOut}>
+          <Button variant="ghost" size="sm" onClick={() => signOut()}>
             <LogOut className="size-4" /> Log out
           </Button>
         </div>

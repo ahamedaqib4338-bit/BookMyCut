@@ -4,7 +4,9 @@ import { CalendarDays, LayoutDashboard, Scissors, Settings2, Store, Users } from
 import type { ReactNode } from "react";
 import { isUpcoming, viewAsSalon } from "@/lib/actions";
 import { useDb } from "@/lib/store";
-import { DashboardShell, RequireRole } from "../dashboard-shell";
+import type { Viewer } from "@/lib/viewer";
+import { DashboardShell } from "../dashboard-shell";
+import { WithViewer } from "../session-sync";
 import { inputClass, StatusBadge } from "../ui";
 
 /** The signed-in owner's salon and its bookings. Only use inside OwnerShell. */
@@ -17,14 +19,13 @@ export function useOwnerSalon() {
   };
 }
 
-export const OwnerShell = ({ children }: { children: ReactNode }) => (
-  <RequireRole role="owner">
-    <Shell>{children}</Shell>
-  </RequireRole>
+export const OwnerShell = ({ viewer, children }: { viewer: Viewer; children: ReactNode }) => (
+  <WithViewer viewer={viewer}>
+    <Shell mine={viewer.salons}>{children}</Shell>
+  </WithViewer>
 );
 
-function Shell({ children }: { children: ReactNode }) {
-  const { salons } = useDb();
+function Shell({ mine, children }: { mine: Viewer["salons"]; children: ReactNode }) {
   const { salon, bookings } = useOwnerSalon();
   const pending = bookings.filter((b) => b.status === "pending" && isUpcoming(b)).length;
   return (
@@ -39,20 +40,24 @@ function Shell({ children }: { children: ReactNode }) {
       ]}
       header={
         <>
-          <label className="block text-xs text-muted">
-            Managing (demo can switch salon)
-            <select
-              value={salon.id}
-              onChange={(e) => viewAsSalon(e.target.value)}
-              className={`${inputClass} mt-1.5 font-medium`}
-            >
-              {salons.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {mine.length > 1 ? (
+            <label className="block text-xs text-muted">
+              Managing
+              <select
+                value={salon.id}
+                onChange={(e) => viewAsSalon(e.target.value)}
+                className={`${inputClass} mt-1.5 font-medium`}
+              >
+                {mine.map((s) => (
+                  <option key={s.slug} value={s.slug}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="font-medium">{salon.name}</p>
+          )}
           <div className="mt-3">
             <StatusBadge status={salon.status} />
           </div>
