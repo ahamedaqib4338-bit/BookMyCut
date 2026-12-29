@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Marcellus", ui-serif, Georgia, serif;
+  --color-ivory: #fbf8f4;
+  --color-sand: #f2eae0;
+  --color-line: #e7ddd1;
+  --color-blush: #f7e6e2;
+  --color-petal: #ecc9c2;
+  --color-rose: #96484f;
+  --color-ink: #2b2726;
+  --color-muted: #6d625e;
+  --shadow-card: 0 1px 2px rgb(70 45 35 / 0.04), 0 10px 30px -14px rgb(70 45 35 / 0.16);
+  --shadow-lift: 0 2px 4px rgb(70 45 35 / 0.05), 0 22px 44px -18px rgb(70 45 35 / 0.28);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+  }
+  body {
+    background: var(--color-ivory);
+    color: var(--color-ink);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-rose);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-petal);
+  }
+  dialog::backdrop {
+    background: rgb(43 39 38 / 0.45);
+    backdrop-filter: blur(2px);
+  }
+}
+
+@utility wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 78rem;
+  padding-inline: 1.25rem;
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
+}
+
+@utility card {
+  border-radius: 1.25rem;
+  border: 1px solid var(--color-line);
+  background: white;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@utility animate-rise {
+  animation: rise 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

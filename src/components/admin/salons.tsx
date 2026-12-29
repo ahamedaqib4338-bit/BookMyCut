@@ -1,0 +1,138 @@
+"use client";
+
+import { Store } from "lucide-react";
+import { useState } from "react";
+import { setSalonStatus } from "@/lib/actions";
+import { formatDate } from "@/lib/format";
+import { useDb } from "@/lib/store";
+import type { Salon, SalonStatus } from "@/lib/types";
+import { PageTitle } from "../dashboard-shell";
+import { DataTable } from "../data-table";
+import { toast } from "../toast";
+import { Button, ButtonLink, ConfirmDialog, EmptyState, inputClass, StatusBadge, Tabs } from "../ui";
+
+export function SalonActions({ salon: s }: { salon: Salon }) {
+  const [suspending, setSuspending] = useState(false);
+  const set = (status: SalonStatus, message: string) => {
+    setSalonStatus(s.id, status);
+    toast(message);
+  };
+  if (s.status === "approved")
+    return (
+      <>
+        <Button size="sm" variant="danger" aria-label={`Suspend ${s.name}`} onClick={() => setSuspending(true)}>
+          Suspend
+        </Button>
+        {suspending && (
+          <ConfirmDialog
+            title={`Suspend ${s.name}?`}
+            action="Suspend salon"
+            keep="Keep it live"
+            onClose={() => setSuspending(false)}
+            onConfirm={() => set("suspended", `${s.name} is suspended`)}
+          >
+            Customers won&apos;t see it or make new bookings. Existing appointments stay in place, and you can reinstate
+            it later.
+          </ConfirmDialog>
+        )}
+      </>
+    );
+  return (
+    <>
+      <Button
+        size="sm"
+        aria-label={`${s.status === "suspended" ? "Reinstate" : "Approve"} ${s.name}`}
+        onClick={() => set("approved", `${s.name} is now live`)}
+      >
+        {s.status === "suspended" ? "Reinstate" : "Approve"}
+      </Button>
+      {s.status === "pending" && (
+        <Button
+          size="sm"
+          variant="danger"
+          aria-label={`Reject ${s.name}`}
+          onClick={() => set("rejected", `${s.name} was declined`)}
+        >
+          Reject
+        </Button>
+      )}
+    </>
+  );
+}
+
+type Filter = "all" | SalonStatus;
+const LABELS: Record<Filter, string> = {
+  all: "All",
+  pending: "Awaiting approval",
+  approved: "Live",
+  suspended: "Suspended",
+  rejected: "Declined",
+};
+
+export function AdminSalons() {
+  const { salons, bookings } = useDb();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [q, setQ] = useState("");
+  const term = q.trim().toLowerCase();
+  const matching = salons.filter((s) => !term || `${s.name} ${s.city} ${s.ownerName}`.toLowerCase().includes(term));
+  const rows = matching
+    .filter((s) => filter === "all" || s.status === filter)
+    .sort((a, b) => b.registeredOn.localeCompare(a.registeredOn));
+  return (
+    <>
+      <PageTitle title="Registered salons" />
+      <input
+        type="search"
+        aria-label="Search salons"
+        placeholder="Salon, city or owner"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        className={`${inputClass} mb-4 max-w-sm`}
+      />
+      <div className="mb-5">
+        <Tabs
+          value={filter}
+          onChange={setFilter}
+          options={(Object.keys(LABELS) as Filter[]).map((value) => ({
+            value,
+            label: LABELS[value],
+            count: matching.filter((s) => value === "all" || s.status === value).length,
+          }))}
+        />
+      </div>
+      {rows.length ? (
+        <DataTable
+          rows={rows}
+          columns={[
+            {
+              header: "Salon",
+              cell: (s) => (
+                <>
+                  <span className="font-medium">{s.name}</span>
+                  <span className="block text-muted">{s.area}</span>
+                </>
+              ),
+            },
+            { header: "Owner", cell: (s) => s.ownerName },
+            { header: "City", cell: (s) => s.city },
+            { header: "Registered", cell: (s) => formatDate(s.registeredOn), className: "whitespace-nowrap" },
+            { header: "Bookings", cell: (s) => bookings.filter((b) => b.salonId === s.id).length },
+            { header: "Status", cell: (s) => <StatusBadge status={s.status} /> },
+          ]}
+          actions={(s) => (
+            <>
+              <ButtonLink href={`/salons/${s.id}`} variant="ghost" size="sm" aria-label={`View ${s.name}`}>
+                View
+              </ButtonLink>
+              <SalonActions salon={s} />
+            </>
+          )}
+        />
+      ) : (
+        <EmptyState icon={Store} title="No salons here">
+          Nothing matches this filter.
+        </EmptyState>
+      )}
+    </>
+  );
+}

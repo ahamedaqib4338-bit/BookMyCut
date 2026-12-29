@@ -1,0 +1,303 @@
+"use client";
+
+import Link from "next/link";
+import { CalendarHeart, CalendarPlus, History, Pencil } from "lucide-react";
+import { useState } from "react";
+import { CITIES } from "@/data/categories";
+import { isUpcoming, rescheduleBooking, setBookingStatus, updateCustomer } from "@/lib/actions";
+import { formatDate, formatTime, isEmail, isPhone, lkr } from "@/lib/format";
+import { useCurrentCustomer, useDb } from "@/lib/store";
+import type { Booking, Customer } from "@/lib/types";
+import { RequireRole } from "./dashboard-shell";
+import { Photo } from "./photo";
+import { SlotPicker, type SlotValue } from "./slot-picker";
+import { toast } from "./toast";
+import {
+  Avatar,
+  Button,
+  ButtonLink,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  FormError,
+  inputClass,
+  Modal,
+  StatusBadge,
+  Tabs,
+  type Errors,
+} from "./ui";
+
+export const CustomerDashboard = () => (
+  <RequireRole role="customer">
+    <Dashboard />
+  </RequireRole>
+);
+
+const PAYMENT_NOTE: Record<Booking["status"], string> = {
+  pending: "authorised",
+  confirmed: "paid",
+  completed: "paid",
+  cancelled: "refunded",
+  rejected: "released",
+};
+
+function Dashboard() {
+  const customer = useCurrentCustomer();
+  const { bookings } = useDb();
+  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const [editing, setEditing] = useState(false);
+  const [cancelling, setCancelling] = useState<Booking | null>(null);
+  const [moving, setMoving] = useState<Booking | null>(null);
+  if (!customer) return null;
+
+  const mine = bookings.filter((b) => b.customerId === customer.id);
+  const when = (b: Booking) => b.date + b.time;
+  const upcoming = mine.filter(isUpcoming).sort((a, b) => when(a).localeCompare(when(b)));
+  const past = mine.filter((b) => !isUpcoming(b)).sort((a, b) => when(b).localeCompare(when(a)));
+  const list = tab === "upcoming" ? upcoming : past;
+
+  return (
+    <div className="wrap grid gap-10 py-10 lg:grid-cols-[19rem_1fr] lg:py-14">
+      <aside className="card p-6 shadow-card lg:self-start">
+        <Avatar name={customer.name} className="size-16 text-xl" />
+        <h2 className="mt-4 font-display text-2xl">{customer.name}</h2>
+        <dl className="mt-4 space-y-3 text-sm">
+          {[
+            ["Email", customer.email],
+            ["Mobile", customer.phone],
+            ["City", customer.city],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-muted">{k}</dt>
+              <dd className="break-words">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <Button variant="secondary" size="sm" className="mt-6" onClick={() => setEditing(true)}>
+          <Pencil className="size-3.5" /> Edit profile
+        </Button>
+      </aside>
+
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-4xl">My bookings</h1>
+          <ButtonLink href="/salons" size="sm">
+            <CalendarPlus className="size-4" /> New booking
+          </ButtonLink>
+        </div>
+        <div className="mb-6 mt-5">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "upcoming", label: "Upcoming", count: upcoming.length },
+              { value: "past", label: "Previous", count: past.length },
+            ]}
+          />
+        </div>
+        {list.length ? (
+          <ul className="space-y-4">
+            {list.map((b) => (
+              <BookingRow
+                key={b.id}
+                booking={b}
+                onCancel={() => setCancelling(b)}
+                onReschedule={() => setMoving(b)}
+              />
+            ))}
+          </ul>
+        ) : tab === "upcoming" ? (
+          <EmptyState
+            icon={CalendarHeart}
+            title="Nothing booked yet"
+            action={<ButtonLink href="/salons">Find a Salon</ButtonLink>}
+          >
+            Your next appointments will appear here.
+          </EmptyState>
+        ) : (
+          <EmptyState icon={History} title="No previous appointments">
+            Completed and cancelled visits will be kept here.
+          </EmptyState>
+        )}
+      </div>
+
+      {editing && <ProfileForm customer={customer} onClose={() => setEditing(false)} />}
+      {moving && <Reschedule booking={moving} onClose={() => setMoving(null)} />}
+      {cancelling && (
+        <ConfirmDialog
+          title="Cancel this appointment?"
+          action="Cancel appointment"
+          onClose={() => setCancelling(null)}
+          onConfirm={() => {
+            setBookingStatus(cancelling.id, "cancelled");
+            toast("Appointment cancelled");
+          }}
+        >
+          {cancelling.serviceName} at {cancelling.salonName}, {formatDate(cancelling.date)} at{" "}
+          {formatTime(cancelling.time)}. Your simulated payment will be refunded in full.
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}
+
+function BookingRow({
+  booking: b,
+  onCancel,
+  onReschedule,
+}: {
+  booking: Booking;
+  onCancel: () => void;
+  onReschedule: () => void;
+}) {
+  const salon = useDb().salons.find((s) => s.id === b.salonId);
+  const upcoming = isUpcoming(b);
+  const canMove = salon?.status === "approved" && salon.staff.some((s) => s.id === b.staffId);
+  const canRebook = salon?.status === "approved" && salon.services.some((s) => s.id === b.serviceId);
+  return (
+    <li className="card flex flex-col gap-5 p-5 sm:flex-row">
+      <div className="relative h-32 shrink-0 overflow-hidden rounded-2xl bg-sand sm:h-auto sm:min-h-32 sm:w-36">
+        <Photo src={salon?.cover ?? ""} alt="" sizes="(max-width: 640px) 100vw, 144px" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-display text-xl">{b.serviceName}</h3>
+            <p className="text-sm text-muted">
+              <Link href={`/salons/${b.salonId}`} className="underline-offset-4 hover:text-rose hover:underline">
+                {b.salonName}
+              </Link>{" "}
+              with {b.staffName}
+            </p>
+          </div>
+          <StatusBadge status={b.status} />
+        </div>
+        <p className="mt-3 font-medium">
+          {formatDate(b.date, true)}, {formatTime(b.time)}
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          {lkr(b.price + b.fee)} {PAYMENT_NOTE[b.status]}, ref {b.id}
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
+          {upcoming && canMove && (
+            <Button variant="secondary" size="sm" onClick={onReschedule}>
+              Reschedule
+            </Button>
+          )}
+          {upcoming && (
+            <Button variant="danger" size="sm" onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
+          {!upcoming && canRebook && (
+            <ButtonLink href={`/salons/${b.salonId}/book?service=${b.serviceId}`} variant="soft" size="sm">
+              Book again
+            </ButtonLink>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function Reschedule({ booking, onClose }: { booking: Booking; onClose: () => void }) {
+  const salon = useDb().salons.find((s) => s.id === booking.salonId)!;
+  const [slot, setSlot] = useState<SlotValue>({ date: "", time: "" });
+  const [error, setError] = useState("");
+  return (
+    <Modal title="Choose a new time" wide onClose={onClose}>
+      <p className="-mt-3 mb-6 text-sm text-muted">
+        {booking.serviceName} with {booking.staffName}, currently {formatDate(booking.date)} at{" "}
+        {formatTime(booking.time)}.
+        {salon.bookingMode === "manual" && " The salon will need to approve the new time."}
+      </p>
+      <SlotPicker
+        salon={salon}
+        staffIds={[booking.staffId]}
+        duration={booking.duration}
+        ignoreId={booking.id}
+        value={slot}
+        onChange={setSlot}
+      />
+      <div className="mt-6 space-y-4">
+        <FormError>{error}</FormError>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={onClose}>
+            Keep current time
+          </Button>
+          <Button
+            disabled={!slot.time}
+            onClick={() => {
+              const result = rescheduleBooking(booking.id, slot.date, slot.time);
+              if (!result.ok) {
+                setSlot({ ...slot, time: "" });
+                return setError(result.error);
+              }
+              toast(
+                `${result.value === "pending" ? "New time requested" : "Moved to"} ${formatDate(slot.date)}, ${formatTime(slot.time)}`,
+              );
+              onClose();
+            }}
+          >
+            Reschedule
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ProfileForm({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+  const [errors, setErrors] = useState<Errors>({});
+  return (
+    <Modal title="Edit profile" onClose={onClose}>
+      <form
+        noValidate
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+          const next: Errors = {
+            name: f.name.trim().length < 2 ? "Enter your name" : undefined,
+            email: isEmail(f.email) ? undefined : "Enter a valid email address",
+            phone: isPhone(f.phone) ? undefined : "Use a Sri Lankan number like 077 123 4567",
+          };
+          if (!Object.values(next).some(Boolean)) {
+            const result = updateCustomer(customer.id, {
+              name: f.name.trim(),
+              email: f.email.trim(),
+              phone: f.phone.trim(),
+              city: f.city,
+            });
+            if (result.ok) {
+              toast("Profile updated");
+              return onClose();
+            }
+            next.email = result.error;
+          }
+          setErrors(next);
+        }}
+      >
+        <Field label="Full name" error={errors.name}>
+          <input name="name" defaultValue={customer.name} className={inputClass} />
+        </Field>
+        <Field label="Email" error={errors.email}>
+          <input name="email" type="email" defaultValue={customer.email} className={inputClass} />
+        </Field>
+        <Field label="Mobile number" error={errors.phone}>
+          <input name="phone" type="tel" defaultValue={customer.phone} className={inputClass} />
+        </Field>
+        <Field label="City">
+          <select name="city" defaultValue={customer.city} className={inputClass}>
+            {CITIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Field>
+        <div className="flex justify-end">
+          <Button type="submit">Save changes</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

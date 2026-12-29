@@ -1,0 +1,41 @@
+const u = (id: string) => `https://images.unsplash.com/photo-${id}`;
+
+/** Unsplash photography used across the demo. */
+export const IMG = {
+  monoSalon: u("1560066984-138dadb4c035"),
+  blushSalon: u("1521590832167-7bcbfaa6381f"),
+  longHair: u("1522337360788-8b13dee7a37e"),
+  blowDry: u("1562322140-8baeececf3df"),
+  brightSalon: u("1633681926022-84c23e8cb2d6"),
+  mirrorSalon: u("1600948836101-f9ffda59d250"),
+  basinSmile: u("1595476108010-b4d1f102b1b1"),
+  roundBrush: u("1580618672591-eb180b1a973f"),
+  pinkColour: u("1470259078422-826894b933aa"),
+  makeup: u("1487412947147-5cebf100ffc2"),
+  clayMask: u("1570172619644-dfd03ed5d881"),
+  nailArt: u("1604654894610-df63bc536371"),
+  nudeNails: u("1610992015732-2449b76344bc"),
+  shave: u("1503951914875-452162b0f3f1"),
+  barbershop: u("1585747860715-2ba37e788b70"),
+  barberTools: u("1621605815971-fbc98d665033"),
+  fade: u("1599351431202-1e0f0137899a"),
+  oilMassage: u("1544161515-4ab6ce6db874"),
+  spaStill: u("1540555700478-4be289fbecef"),
+  curls: u("1519699047748-de8e457a634e"),
+  polish: u("1457972729786-0411a3b2b626"),
+  palette: u("1512496015851-a90fb38ba796"),
+  brushes: u("1516975080664-ed2fc6a32937"),
+  headMassage: u("1596178060671-7a80dc8059ea"),
+  hairTools: u("1527799820374-dcf8d9d4a388"),
+  barberDry: u("1605497788044-5a32c7078486"),
+  barberCut: u("1622286342621-4bd786c2447c"),
+  clippers: u("1493256338651-d82f7acb2b38"),
+  hotStones: u("1600334129128-685c5582fd35"),
+  oil: u("1515377905703-c4788e51af15"),
+  facial: u("1552693673-1bf958298935"),
+  hairWash: u("1634449571010-02389ed0f9b0"),
+  manicure: u("1632345031435-8727f6897d53"),
+  faceMask: u("1616394584738-fc6e612e71b9"),
+};
+
+export const IMAGE_LIBRARY = Object.values(IMG);
