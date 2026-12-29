@@ -2,7 +2,7 @@
 
 import { Check, X } from "lucide-react";
 import { useState } from "react";
-import { setBookingStatus } from "@/lib/actions";
+import { hasStarted, setBookingStatus } from "@/lib/actions";
 import { formatDate, formatTime } from "@/lib/format";
 import type { Booking } from "@/lib/types";
 import { toast } from "../toast";
@@ -40,17 +40,19 @@ export function BookingActions({ booking: b }: { booking: Booking }) {
   if (b.status === "confirmed")
     return (
       <>
-        <Button
-          size="sm"
-          variant="soft"
-          aria-label={`Mark ${b.customerName}'s appointment as completed`}
-          onClick={() => {
-            setBookingStatus(b.id, "completed");
-            toast("Marked as completed");
-          }}
-        >
-          Complete
-        </Button>
+        {hasStarted(b) && (
+          <Button
+            size="sm"
+            variant="soft"
+            aria-label={`Mark ${b.customerName}'s appointment as completed`}
+            onClick={() => {
+              setBookingStatus(b.id, "completed");
+              toast("Marked as completed");
+            }}
+          >
+            Complete
+          </Button>
+        )}
         <Button
           size="sm"
           variant="danger"
