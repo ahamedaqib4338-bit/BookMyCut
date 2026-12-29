@@ -2,7 +2,7 @@
 
 import type { Booking, BookingStatus, Customer, Enquiry, Role, Salon, SalonStatus, Service, Staff } from "./types";
 import { getSlots, staffForService } from "./availability";
-import { addDays, PLATFORM_FEE, todayKey } from "./format";
+import { addDays, nowMinutes, PLATFORM_FEE, todayKey, toMinutes } from "./format";
 import { getDb, setDb } from "./store";
 import { ADMIN_EMAIL, DEMO_CUSTOMER_ID, DEMO_SALON_ID } from "@/data/seed";
 
@@ -100,6 +100,8 @@ export function createBooking(input: BookingInput): Result<Booking> {
   const service = salon?.services.find((s) => s.id === input.serviceId);
   const customer = db.customers.find((c) => c.id === input.customerId);
   if (!salon || !service || !customer) return fail("This service is no longer available. Please choose another.");
+  // They may have been suspended after signing in.
+  if (customer.status === "suspended") return fail("This account has been suspended. Please contact support.");
 
   // Check again at the last moment: the slot may have gone in another tab.
   const staffIds = input.staffId ? [input.staffId] : staffForService(salon, service.id).map((s) => s.id);
@@ -149,7 +151,7 @@ export function rescheduleBooking(id: string, date: string, time: string): Resul
   const db = getDb();
   const booking = db.bookings.find((b) => b.id === id);
   const salon = db.salons.find((s) => s.id === booking?.salonId);
-  if (!booking || !salon) return fail("This booking can no longer be changed.");
+  if (!booking || !salon || !isUpcoming(booking)) return fail("This booking can no longer be changed.");
   const free = getSlots({
     salon,
     staffIds: [booking.staffId],
@@ -233,5 +235,9 @@ export const deleteStaff = (salonId: string, staffId: string) =>
 export const isActive = (b: Booking) => b.status === "pending" || b.status === "confirmed";
 /** Bookings that count as income: accepted by the salon and not cancelled. */
 export const isEarning = (b: Booking) => b.status === "confirmed" || b.status === "completed";
-export const isUpcoming = (b: Booking) => isActive(b) && b.date >= todayKey();
+export const hasStarted = (b: Booking) => {
+  const today = todayKey();
+  return b.date < today || (b.date === today && toMinutes(b.time) <= nowMinutes());
+};
+export const isUpcoming = (b: Booking) => isActive(b) && !hasStarted(b);
 export const lastBookableDay = () => addDays(todayKey(), 60);

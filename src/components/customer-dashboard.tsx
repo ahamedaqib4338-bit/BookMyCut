@@ -129,6 +129,8 @@ function Dashboard() {
           action="Cancel appointment"
           onClose={() => setCancelling(null)}
           onConfirm={() => {
+            // The start time may have passed while this page was open.
+            if (!isUpcoming(cancelling)) return toast("This appointment has already started", "error");
             setBookingStatus(cancelling.id, "cancelled");
             toast("Appointment cancelled");
           }}
