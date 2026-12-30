@@ -326,7 +326,7 @@ function CallButton({ booking }: { booking: Booking }) {
 
 function Details({ item, past, onClose }: { item: Busy; past: boolean; onClose: () => void }) {
   const { booking, block } = item;
-  const { inquiries } = useOwnerSalon();
+  const { inquiries, base } = useOwnerSalon();
   const { title, note } = describe(item);
   const inquiry = booking && inquiries.find((q) => q.bookingId === booking.id);
   const [name, setName] = useState(block?.name ?? "");
@@ -365,7 +365,7 @@ function Details({ item, past, onClose }: { item: Busy; past: boolean; onClose: 
               <CallButton booking={booking} />
               {inquiry && (
                 <Link
-                  href={`/owner/messages/${inquiry.id}`}
+                  href={`${base}/messages/${inquiry.id}`}
                   className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-medium hover:border-ink"
                 >
                   <MessageCircle className="size-4" /> Messages

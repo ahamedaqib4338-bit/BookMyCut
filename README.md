@@ -27,6 +27,10 @@ Until the project has its own email service, Supabase only sends email to member
 
 To present the platform, use the `main` branch: it has the role switcher and a walkthrough.
 
+## Practice page for barbers
+
+`/barber` opens the barber's calendar and messages for a sample salon, with no login. It uses only the sample data in that browser, so anyone can try it. Remove it, or give it its own data, when bookings move to the database.
+
 ## How salons are added
 
 Only administrators create salons. A salon asks to join on **For Salons**, and the enquiry lands in the admin dashboard. The builder at `/admin/salons/new` collects the business, website, hours, services and team. Publishing needs three verification checks: business registration, owner's identity and premises.

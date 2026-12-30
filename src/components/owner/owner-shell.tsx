@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarDays, LayoutDashboard, List, MessageCircle, Scissors, Settings2, Store, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { viewAsSalon } from "@/lib/actions";
 import { useDb } from "@/lib/store";
 import type { Viewer } from "@/lib/viewer";
@@ -9,11 +9,17 @@ import { DashboardShell } from "../dashboard-shell";
 import { WithViewer } from "../session-sync";
 import { inputClass, StatusBadge } from "../ui";
 
-/** The signed-in owner's salon and its bookings. Only use inside OwnerShell. */
+/** Set by the practice pages, which show a sample salon without a login. */
+export const Practice = createContext("");
+
+/** The signed-in owner's salon and its bookings. Only use inside OwnerShell or PracticeShell. */
 export function useOwnerSalon() {
   const { salons, bookings, inquiries, session } = useDb();
-  const id = session?.role === "owner" ? session.salonId : "";
+  const practice = useContext(Practice);
+  const id = practice || (session?.role === "owner" ? session.salonId : "");
   return {
+    /** Where this dashboard's pages start */
+    base: practice ? "/barber" : "/owner",
     salon: salons.find((s) => s.id === id) ?? salons[0],
     bookings: bookings.filter((b) => b.salonId === id),
     inquiries: inquiries.filter((q) => q.salonId === id),
