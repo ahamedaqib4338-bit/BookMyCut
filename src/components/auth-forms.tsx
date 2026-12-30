@@ -295,7 +295,8 @@ export function CodeForm({ factorId, next }: { factorId: string | null; next: st
     const { data, error } = await mfa.enroll({ factorType: "totp", issuer: "SalonConnect", friendlyName: "Admin" });
     setBusy(false);
     if (error) setError(explain(error));
-    else setSetup({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+    // Supabase ends the picture with a line break, which next/image refuses.
+    else setSetup({ id: data.id, qr: data.totp.qr_code.trim(), secret: data.totp.secret });
   };
 
   const verify = async (e: FormEvent<HTMLFormElement>) => {
