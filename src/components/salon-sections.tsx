@@ -167,9 +167,11 @@ export const ContactList = ({ salon }: { salon: PublicSalon }) => (
         {salon.phone}
       </a>
     </li>
-    <li className="flex gap-2.5 break-all">
-      <Mail className="size-4 shrink-0" /> {salon.email}
-    </li>
+    {salon.email && (
+      <li className="flex gap-2.5 break-all">
+        <Mail className="size-4 shrink-0" /> {salon.email}
+      </li>
+    )}
     <li className="flex gap-2.5">
       <MapPin className="size-4 shrink-0" /> {salon.address}
     </li>

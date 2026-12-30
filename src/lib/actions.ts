@@ -12,7 +12,6 @@ import type {
   Message,
   PublicSalon,
   Salon,
-  SalonStatus,
   Service,
   Session,
   Staff,
@@ -460,21 +459,6 @@ export const reopen = (block: Block) =>
 
 /* ---------- Salons ---------- */
 
-/**
- * Creates or updates a salon from the admin website builder. Its site at /s/{id}, marketplace
- * listing and owner login all come from this one record. The caller validates with `salonProblems`.
- */
-export function saveSalon(salon: Salon, isNew: boolean, enquiryId?: string): Result {
-  if (isNew && getDb().salons.some((s) => s.id === salon.id)) return fail("That web address is already in use.");
-  if (salon.email && emailTaken(salon.email, salon.id)) return fail("That email already belongs to another account.");
-  setDb((db) => ({
-    ...db,
-    salons: upsert(db.salons, salon),
-    enquiries: db.enquiries.map((e) => (e.id === enquiryId ? { ...e, status: "accepted" } : e)),
-  }));
-  return { ok: true, value: undefined };
-}
-
 export const sendEnquiry = (input: Omit<Enquiry, "id" | "createdOn" | "status">) =>
   setDb((db) => ({
     ...db,
@@ -489,8 +473,6 @@ export function updateSalon(id: string, patch: Partial<Salon>): Result {
   setDb((db) => ({ ...db, salons: db.salons.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
   return { ok: true, value: undefined };
 }
-
-export const setSalonStatus = (id: string, status: SalonStatus) => updateSalon(id, { status });
 
 const editSalon = (id: string, fn: (s: Salon) => Salon) =>
   setDb((db) => ({ ...db, salons: db.salons.map((s) => (s.id === id ? fn(s) : s)) }));

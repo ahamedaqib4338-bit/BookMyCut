@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Copy } from "lucide-react";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, problem } from "@/lib/supabase/client";
 import { PageTitle } from "../dashboard-shell";
 import { DataTable } from "../data-table";
 import { toast } from "../toast";
@@ -28,9 +28,6 @@ const access = (r: OwnerRow) => {
   if (r.invitedUntil) return r.expired ? "Link expired" : `Invited, link works until ${day(r.invitedUntil)}`;
   return r.live ? "Not invited" : "Publish the salon first";
 };
-
-const problem = (e: { code?: string; message: string }) =>
-  e.code === "P0001" || e.code === "42501" ? e.message : "Something went wrong. Check your connection and try again.";
 
 export function OwnerLogins({ rows }: { rows: OwnerRow[] }) {
   const router = useRouter();

@@ -5,14 +5,15 @@ import { isEarning } from "@/lib/actions";
 import { lkr, PLATFORM_FEE } from "@/lib/format";
 import { salonProblems } from "@/lib/salon-rules";
 import { useDb } from "@/lib/store";
+import type { AdminSalon } from "@/lib/types";
 import { PageTitle, Stats } from "../dashboard-shell";
 import { DashboardOverviewSection } from "../overview-section";
 import { ButtonLink, EmptyState } from "../ui";
 import { BookingTable, newestFirst } from "./bookings";
 import { EnquiryList } from "./enquiries";
 
-export function AdminOverview() {
-  const { salons, customers, bookings, enquiries } = useDb();
+export function AdminOverview({ salons }: { salons: AdminSalon[] }) {
+  const { customers, bookings, enquiries } = useDb();
   const waiting = enquiries.filter((e) => e.status === "new");
   const drafts = salons.filter((s) => s.status === "draft");
   const earning = bookings.filter(isEarning);
@@ -56,10 +57,7 @@ export function AdminOverview() {
           <DashboardOverviewSection title="Unfinished websites" href="/admin/salons">
             <ul className="card divide-y divide-line">
               {drafts.map((s) => {
-                const left = salonProblems(
-                  s,
-                  salons.filter((o) => o.id !== s.id),
-                ).length;
+                const left = salonProblems(s, salons).length;
                 return (
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-5">
                     <div>

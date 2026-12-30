@@ -58,7 +58,7 @@ Customers can delete their own account after entering their password again. Upco
 
 Owner links are copied and sent by the admin, for example over WhatsApp. Each works once, for 7 days, and only with the verified owner's email address. The database keeps a hash of the link, so it can't be read back. A salon has one owner login: when a new owner joins, the previous one loses access.
 
-The public salon pages read from the database. Until the rest of stages 3 and 4, the admin builder, owner editing and bookings still use the browser. `src/components/session-sync.tsx` joins the logins to it, and `src/lib/browser-salon.ts` matches database services and people to the browser's by name. Both are removed at the end.
+The public salon pages and the admin builder use the database. Until the rest of stages 3 and 4, enquiries, owner editing and bookings still use the browser. `src/components/session-sync.tsx` joins the logins to it, and `src/lib/browser-salon.ts` matches database services and people to the browser's by name. Both are removed at the end.
 
 ## Photos
 
@@ -72,10 +72,10 @@ Each stage is tested before the next one starts.
 
 1. **Database.** Create the project, tables, rules and sample data. Test each rule as a visitor, customer, owner and admin, including attempts to break them.
 2. **Logins.** Sign up, log in, password reset, owner invitations, admin codes, protected dashboards.
-3. **Salons.** Public pages (done), website builder, enquiries, owner editing and photo uploads.
+3. **Salons.** Public pages (done), website builder (done), enquiries, owner editing and photo uploads.
 4. **Bookings.** Live availability, booking, accept, decline, reschedule and cancel, plus the dashboard figures.
    The screens now need more than the first database design has:
-   - `services`: whether it is booked at once or by inquiry. This replaces the salon-wide setting.
+   - `services`: whether it is booked at once or by inquiry. The `instant` column is in place and the builder saves it, but `book_appointment` still follows the older salon-wide setting.
    - `salons`: how many slots ahead online booking starts.
    - `blocks`: phone bookings, walk-ins and closed time, included in the no-double-booking rule.
    - `inquiries` and `messages`: readable only by that customer and that salon, with live updates.

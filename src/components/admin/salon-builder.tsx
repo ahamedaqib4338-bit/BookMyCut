@@ -7,12 +7,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CATEGORIES, CITIES } from "@/data/categories";
 import { SERVICE_TEMPLATES } from "@/data/service-templates";
 import { THEMES, themeStyle } from "@/data/themes";
-import { newId, saveSalon } from "@/lib/actions";
+import { setEnquiryStatus } from "@/lib/actions";
 import { isInstant } from "@/lib/availability";
 import { formatDuration, lkr, todayKey } from "@/lib/format";
-import { CHECKS, salonProblems, slugify, type Problem } from "@/lib/salon-rules";
+import { CHECKS, salonProblems, slugify, type Problem, type SalonKey } from "@/lib/salon-rules";
 import { useDb } from "@/lib/store";
-import type { CategoryId, Enquiry, Salon, Service, Staff, ThemeId } from "@/lib/types";
+import { createClient, problem } from "@/lib/supabase/client";
+import type { Json } from "@/lib/supabase/types";
+import type { AdminSalon, CategoryId, Enquiry, Service, Staff, ThemeId } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
 import { HoursEditor, ImageFields } from "../salon-fields";
 import { SalonHero } from "../salon-site";
@@ -22,7 +24,9 @@ import { Button, ButtonLink, CheckPill, ConfirmDialog, EmptyState, Field, FormEr
 const STEPS = ["Business", "Website", "Hours", "Services", "Team", "Review"];
 const REVIEW = 5;
 
-const blank = (e?: Enquiry): Salon => ({
+const blank = (e?: Enquiry): AdminSalon => ({
+  dbId: "",
+  publicEmail: "",
   id: slugify(e?.salonName ?? ""),
   name: e?.salonName ?? "",
   ownerName: e?.contactName ?? "",
@@ -50,18 +54,44 @@ const blank = (e?: Enquiry): Salon => ({
   registeredOn: todayKey(),
 });
 
-export function NewSalon({ enquiryId }: { enquiryId: string }) {
+/** What the database's save_salon expects. It trims, and works out new from existing by the id. */
+const toRow = ({ dbId, id, email, publicEmail, ...s }: AdminSalon) =>
+  ({
+    id: dbId,
+    slug: id,
+    name: s.name,
+    tagline: s.tagline,
+    description: s.description,
+    city: s.city,
+    area: s.area,
+    address: s.address,
+    phone: s.phone,
+    email: publicEmail.trim(),
+    ownerEmail: email,
+    ownerName: s.ownerName,
+    registrationNo: s.registrationNo,
+    checks: { ...s.checks },
+    cover: s.cover,
+    gallery: s.gallery,
+    theme: s.theme,
+    // A closed day still needs times in the database.
+    hours: s.hours.map((h) => (h.closed ? { open: h.open || "09:00", close: h.close || "17:00", closed: true } : { ...h })),
+    services: s.services.map((x) => ({ ...x })),
+    staff: s.staff.map((m) => ({ ...m })),
+  }) satisfies Json;
+
+/** `all` is every salon, to catch a clashing web address, phone or registration while typing. */
+export function NewSalon({ enquiryId, all }: { enquiryId: string; all: SalonKey[] }) {
   const enquiry = useDb().enquiries.find((e) => e.id === enquiryId);
-  return <SalonBuilder key={enquiryId} initial={blank(enquiry)} isNew enquiry={enquiry} />;
+  return <SalonBuilder key={enquiryId} initial={blank(enquiry)} all={all} enquiry={enquiry} />;
 }
 
-export function EditSalon({ id }: { id: string }) {
-  const salon = useDb().salons.find((s) => s.id === id);
+export function EditSalon({ salon, all }: { salon?: AdminSalon; all: SalonKey[] }) {
   if (!salon)
     return (
       <EmptyState icon={CircleAlert} title="Salon not found" action={<ButtonLink href="/admin/salons">All salons</ButtonLink>} />
     );
-  return <SalonBuilder key={id} initial={salon} />;
+  return <SalonBuilder key={salon.dbId} initial={salon} all={all} />;
 }
 
 const Panel = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => (
@@ -72,9 +102,8 @@ const Panel = ({ title, note, children }: { title: string; note?: string; childr
   </section>
 );
 
-function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isNew?: boolean; enquiry?: Enquiry }) {
+function SalonBuilder({ initial, all, enquiry }: { initial: AdminSalon; all: SalonKey[]; enquiry?: Enquiry }) {
   const router = useRouter();
-  const { salons } = useDb();
   const [salon, setSalon] = useState(initial);
   const [slugTouched, setSlugTouched] = useState(false);
   const [step, setStep] = useState(0);
@@ -82,6 +111,7 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
   const [dirty, setDirty] = useState(false);
   const [published, setPublished] = useState(false);
   const [formError, setFormError] = useState("");
+  const [busy, setBusy] = useState(false);
   const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -91,17 +121,14 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const isNew = !salon.dbId;
   const live = initial.status !== "draft";
-  const set = (patch: Partial<Salon>) => {
+  const set = (patch: Partial<AdminSalon>) => {
     setSalon({ ...salon, ...patch });
     setDirty(true);
     setFormError("");
   };
-  const problems = salonProblems(
-    salon,
-    // While creating, a salon with this address is a clash. While editing, it is the salon itself.
-    isNew ? salons : salons.filter((s) => s.id !== initial.id),
-  );
+  const problems = salonProblems(salon, all);
   const errorFor = (field: string) =>
     tried.includes(step) ? problems.find((p) => p.step === step && p.field === field)?.text : undefined;
 
@@ -119,30 +146,42 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
     go(step + 1);
   };
 
-  const save = (status: Salon["status"]) => {
-    const clean: Salon = {
-      ...salon,
-      name: salon.name.trim(),
-      ownerName: salon.ownerName.trim(),
-      email: salon.email.trim(),
-      status,
-    };
-    const result = saveSalon(clean, isNew, enquiry?.id);
-    if (!result.ok) {
-      setFormError(result.error);
+  /** Saves everything at once, then publishes if asked. A salon that isn't published yet stays a draft. */
+  const save = async (publish = false) => {
+    setBusy(true);
+    setFormError("");
+    const supabase = createClient();
+    const saved = await supabase.rpc("save_salon", { p_salon: toRow(salon) });
+    const failed = (text: string) => {
+      setBusy(false);
+      setFormError(text);
+      top.current?.scrollIntoView({ block: "start" });
       return false;
+    };
+    if (saved.error) {
+      // 22 and 23: a value the database can't accept, such as a closing time before the opening time.
+      if (!/^2[23]/.test(saved.error.code)) return failed(problem(saved.error));
+      setTried(STEPS.map((_, i) => i));
+      return failed("Some details can't be saved yet. Check the steps marked in yellow.");
     }
-    setSalon(clean);
+    setSalon({ ...salon, dbId: saved.data });
     setDirty(false);
+    if (enquiry) setEnquiryStatus(enquiry.id, "accepted");
+    if (publish) {
+      const { error } = await supabase.rpc("set_salon_status", { p_salon: saved.data, p_status: "approved" });
+      if (error) return failed(`Saved as a draft, but not published. ${problem(error)}`);
+    }
+    setBusy(false);
+    router.refresh();
     return true;
   };
   const canDraft = salon.name.trim().length >= 2 && !problems.some((p) => p.field === "id");
-  const saveDraft = () => {
+  const saveDraft = async () => {
     if (!canDraft) {
       setTried([...new Set([...tried, 0, 1])]);
       return toast("Add a salon name and a free web address first", "error");
     }
-    if (!save("draft")) return;
+    if (!(await save())) return;
     toast("Draft saved");
     if (isNew) router.replace(`/admin/salons/${salon.id}/edit`);
   };
@@ -158,8 +197,8 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
         title={isNew ? "Create a salon website" : `Edit ${initial.name}`}
         action={
           !live && (
-            <Button variant="secondary" onClick={saveDraft}>
-              Save draft
+            <Button variant="secondary" disabled={busy} onClick={saveDraft}>
+              {busy ? "Saving…" : "Save draft"}
             </Button>
           )
         }
@@ -198,7 +237,7 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
         </div>
       )}
 
-      <div key={step} className="animate-rise space-y-6">
+      <fieldset key={step} disabled={busy} className="min-w-0 animate-rise space-y-6">
         {step === 0 && (
           <>
             {enquiry && (
@@ -211,6 +250,7 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
                 <Field label="Salon name" error={errorFor("name")}>
                   <input
                     value={salon.name}
+                    maxLength={100}
                     onChange={(e) =>
                       set({ name: e.target.value, ...(isNew && !slugTouched && { id: slugify(e.target.value) }) })
                     }
@@ -220,12 +260,13 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
                 <Field label="Business registration number" error={errorFor("registrationNo")}>
                   <input
                     value={salon.registrationNo}
+                    maxLength={60}
                     onChange={(e) => set({ registrationNo: e.target.value })}
                     className={inputClass}
                   />
                 </Field>
                 <Field label="Owner's name" error={errorFor("ownerName")}>
-                  <input value={salon.ownerName} onChange={(e) => set({ ownerName: e.target.value })} className={inputClass} />
+                  <input maxLength={100} value={salon.ownerName} onChange={(e) => set({ ownerName: e.target.value })} className={inputClass} />
                 </Field>
                 <Field label="Phone" error={errorFor("phone")}>
                   <input
@@ -236,11 +277,26 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
                     className={inputClass}
                   />
                 </Field>
-                <Field label="Owner's email" error={errorFor("email")} hint="The owner logs in with this." className="sm:col-span-2">
+                <Field label="Owner's email" error={errorFor("email")} hint="Private. The owner logs in with this." className="sm:col-span-2">
                   <input
                     type="email"
                     value={salon.email}
+                    maxLength={200}
                     onChange={(e) => set({ email: e.target.value })}
+                    className={inputClass}
+                  />
+                </Field>
+                <Field
+                  label="Public email (optional)"
+                  error={errorFor("publicEmail")}
+                  hint="Shown on the website. Leave empty to show only the phone number."
+                  className="sm:col-span-2"
+                >
+                  <input
+                    type="email"
+                    value={salon.publicEmail}
+                    onChange={(e) => set({ publicEmail: e.target.value })}
+                    maxLength={200}
                     className={inputClass}
                   />
                 </Field>
@@ -254,13 +310,14 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
                 <Field label="Area" error={errorFor("area")}>
                   <input
                     value={salon.area}
+                    maxLength={80}
                     onChange={(e) => set({ area: e.target.value })}
                     placeholder="Colombo 05"
                     className={inputClass}
                   />
                 </Field>
                 <Field label="Address" error={errorFor("address")} className="sm:col-span-2">
-                  <input value={salon.address} onChange={(e) => set({ address: e.target.value })} className={inputClass} />
+                  <input maxLength={200} value={salon.address} onChange={(e) => set({ address: e.target.value })} className={inputClass} />
                 </Field>
               </div>
             </Panel>
@@ -314,6 +371,7 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
                   <Field label="Tagline" error={errorFor("tagline")}>
                     <input
                       value={salon.tagline}
+                      maxLength={160}
                       onChange={(e) => set({ tagline: e.target.value })}
                       placeholder="What are they best known for?"
                       className={inputClass}
@@ -323,6 +381,7 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
                     <textarea
                       rows={4}
                       value={salon.description}
+                      maxLength={2000}
                       onChange={(e) => set({ description: e.target.value })}
                       className={inputClass}
                     />
@@ -378,7 +437,7 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
         {step === 3 && <ServicesStep salon={salon} set={set} errorFor={errorFor} />}
         {step === 4 && <TeamStep salon={salon} set={set} errorFor={errorFor} />}
         {step === REVIEW && <Review salon={salon} problems={problems} go={go} />}
-      </div>
+      </fieldset>
 
       <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-line pt-6">
         {step > 0 ? (
@@ -393,10 +452,10 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
             <Button
               variant={step === REVIEW ? "primary" : "secondary"}
               size="lg"
-              disabled={!dirty || problems.length > 0}
-              onClick={() => save(initial.status) && toast("Changes saved")}
+              disabled={busy || !dirty || problems.length > 0}
+              onClick={async () => (await save()) && toast("Changes saved")}
             >
-              Save changes
+              {busy ? "Saving…" : "Save changes"}
             </Button>
           )}
           {step < REVIEW ? (
@@ -405,8 +464,8 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
             </Button>
           ) : (
             !live && (
-              <Button size="lg" disabled={problems.length > 0} onClick={() => save("approved") && setPublished(true)}>
-                Publish website
+              <Button size="lg" disabled={busy || problems.length > 0} onClick={async () => (await save(true)) && setPublished(true)}>
+                {busy ? "Publishing…" : "Publish website"}
               </Button>
             )
           )}
@@ -416,7 +475,7 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
   );
 }
 
-const Preview = ({ salon }: { salon: Salon }) => (
+const Preview = ({ salon }: { salon: AdminSalon }) => (
   <aside aria-label="Website preview" className="xl:sticky xl:top-8">
     <p className="mb-2 text-sm font-medium">Preview</p>
     <div style={themeStyle(salon.theme)} className="overflow-hidden rounded-3xl border border-line bg-ivory shadow-card">
@@ -434,8 +493,8 @@ const Preview = ({ salon }: { salon: Salon }) => (
 );
 
 interface StepProps {
-  salon: Salon;
-  set: (patch: Partial<Salon>) => void;
+  salon: AdminSalon;
+  set: (patch: Partial<AdminSalon>) => void;
   errorFor: (field: string) => string | undefined;
 }
 
@@ -457,7 +516,7 @@ function ServicesStep({ salon, set, errorFor }: StepProps) {
   const applyTemplate = (name: string) =>
     append(
       SERVICE_TEMPLATES[name].map(([n, category, price, duration, description]) => ({
-        id: newId("s"),
+        id: crypto.randomUUID(),
         name: n,
         category,
         price,
@@ -495,7 +554,7 @@ function ServicesStep({ salon, set, errorFor }: StepProps) {
             <li key={s.id} className="py-5 first:pt-0">
               <div className="grid grid-cols-2 gap-3 md:grid-cols-[2fr_1.5fr_1fr_1fr_auto]">
                 <Field label="Service" className="col-span-2 md:col-span-1">
-                  <input value={s.name} onChange={(e) => update(s.id, { name: e.target.value })} className={inputClass} />
+                  <input maxLength={100} value={s.name} onChange={(e) => update(s.id, { name: e.target.value })} className={inputClass} />
                 </Field>
                 <Field label="Category" className="col-span-2 md:col-span-1">
                   <select
@@ -542,6 +601,7 @@ function ServicesStep({ salon, set, errorFor }: StepProps) {
                 aria-label={`Description of ${s.name || `service ${i + 1}`}`}
                 placeholder="Short description (optional)"
                 value={s.description}
+                maxLength={500}
                 onChange={(e) => update(s.id, { description: e.target.value })}
                 className={`${inputClass} mt-3`}
               />
@@ -567,7 +627,7 @@ function ServicesStep({ salon, set, errorFor }: StepProps) {
           className="mt-3"
           onClick={() =>
             append(
-              [{ id: newId("s"), name: "", description: "", category: "hair", price: 0, duration: 60 }],
+              [{ id: crypto.randomUUID(), name: "", description: "", category: "hair", price: 0, duration: 60 }],
               salon.services,
             )
           }
@@ -594,12 +654,12 @@ function TeamStep({ salon, set, errorFor }: StepProps) {
   const update = (id: string, patch: Partial<Staff>) =>
     set({ staff: salon.staff.map((m) => (m.id === id ? { ...m, ...patch } : m)) });
   const add = () => {
-    const open = salon.hours.filter((h) => !h.closed);
+    const open = salon.hours.filter((h) => !h.closed && h.open && h.close);
     set({
       staff: [
         ...salon.staff,
         {
-          id: newId("t"),
+          id: crypto.randomUUID(),
           // Many small salons are run by the owner alone, so start with them.
           name: salon.staff.length ? "" : salon.ownerName,
           title: salon.staff.length ? "" : "Owner & Stylist",
@@ -619,11 +679,12 @@ function TeamStep({ salon, set, errorFor }: StepProps) {
           <li key={m.id} className="py-5 first:pt-2">
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
               <Field label="Name" error={errorFor(m.id)}>
-                <input value={m.name} onChange={(e) => update(m.id, { name: e.target.value })} className={inputClass} />
+                <input maxLength={100} value={m.name} onChange={(e) => update(m.id, { name: e.target.value })} className={inputClass} />
               </Field>
               <Field label="Role">
                 <input
                   value={m.title}
+                  maxLength={100}
                   onChange={(e) => update(m.id, { title: e.target.value })}
                   placeholder="Senior Stylist"
                   className={inputClass}
@@ -666,7 +727,7 @@ function TeamStep({ salon, set, errorFor }: StepProps) {
   );
 }
 
-function Review({ salon, problems, go }: { salon: Salon; problems: Problem[]; go: (n: number) => void }) {
+function Review({ salon, problems, go }: { salon: AdminSalon; problems: Problem[]; go: (n: number) => void }) {
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
       <div className="min-w-0 space-y-6">
@@ -723,7 +784,7 @@ function Review({ salon, problems, go }: { salon: Salon; problems: Problem[]; go
   );
 }
 
-function Published({ salon }: { salon: Salon }) {
+function Published({ salon }: { salon: AdminSalon }) {
   const origin = window.location.origin;
   const url = `${origin}/s/${salon.id}`;
   const message = `Hello ${salon.ownerName.split(" ")[0]}, your SalonConnect website is ready.\n\nWebsite: ${url}\n\nI'll send you a separate link to create your login.`;

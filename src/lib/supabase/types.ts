@@ -483,6 +483,7 @@ export type Database = {
           description: string
           duration: number
           id: string
+          instant: boolean | null
           name: string
           position: number
           price: number
@@ -494,6 +495,7 @@ export type Database = {
           description?: string
           duration: number
           id?: string
+          instant?: boolean | null
           name: string
           position?: number
           price: number
@@ -504,6 +506,7 @@ export type Database = {
           description?: string
           duration?: number
           id?: string
+          instant?: boolean | null
           name?: string
           position?: number
           price?: number

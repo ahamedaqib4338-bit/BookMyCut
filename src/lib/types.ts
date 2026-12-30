@@ -106,6 +106,13 @@ export interface Salon {
   registeredOn: string;
 }
 
+/** A salon as administrators manage it. Here `email` is the owner's private login; the website shows `publicEmail`. */
+export interface AdminSalon extends Salon {
+  /** The database's permanent id. Empty until first saved. */
+  dbId: string;
+  publicEmail: string;
+}
+
 /** What anyone may see of a salon. The owner's name and the verification details stay with administrators. */
 export type PublicSalon = Omit<Salon, "ownerName" | "registrationNo" | "checks" | "registeredOn">;
 
@@ -113,7 +120,7 @@ export type PublicSalon = Omit<Salon, "ownerName" | "registrationNo" | "checks" 
 export type SalonListing = Pick<
   Salon,
   "id" | "name" | "city" | "area" | "cover" | "rating" | "reviewCount" | "featured" | "status"
-> & { services: Pick<Service, "id" | "name" | "category" | "price">[] };
+> & { services: Pick<Service, "id" | "name" | "category" | "price" | "instant">[] };
 
 export type Gender = "female" | "male" | "private";
 

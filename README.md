@@ -1,6 +1,6 @@
 # SalonConnect
 
-Salon discovery and booking platform for Sri Lanka, being moved from a browser-only demo to Supabase. Logins are real, and the salon list and salon websites come from the database. The admin website builder, owner editing and bookings still use sample data kept in the browser, and payment is simulated.
+Salon discovery and booking platform for Sri Lanka, being moved from a browser-only demo to Supabase. Logins are real. Salons live in the database: administrators create and publish them, and the public pages show them. Owner editing, enquiries and bookings still use sample data kept in the browser, and payment is simulated.
 
 ## Run it
 
@@ -35,6 +35,8 @@ To present the platform, use the `main` branch: it has the role switcher and a w
 
 Only administrators create salons. A salon asks to join on **For Salons**, and the enquiry lands in the admin dashboard. The builder at `/admin/salons/new` collects the business, website, hours, services and team. Publishing needs three verification checks: business registration, owner's identity and premises.
 
+The owner's login email is private. The website shows a separate public email, if there is one.
+
 One record then produces the salon's own website (`/s/web-address`), its booking page, its marketplace listing and the owner's login. Owners can edit most of their site, but not the verified name, address or login email.
 
 ## How it's organised
@@ -63,7 +65,7 @@ src/lib/availability  Slot calculation
 
 ## Supabase (in progress)
 
-Logins and the public salon pages are real. The builder, owner editing and bookings still use browser demo data, so changes made there don't reach the public pages yet. They move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
+Logins, the public salon pages and the admin website builder are real. Owner editing, enquiries and bookings still use browser demo data, so changes made there don't reach the public pages yet. They move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
 
 - `supabase/migrations` holds every table, access rule and function, in the order they were applied.
 - `supabase/seed.sql` loads the sample salons.

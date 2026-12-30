@@ -14,7 +14,7 @@ export function withBrowserIds(salon: PublicSalon, salons: Salon[]): PublicSalon
     const twin = local.services.find((x) => x.name === s.name);
     if (!twin) return s;
     ids.set(s.id, twin.id);
-    return { ...s, id: twin.id, instant: twin.instant };
+    return { ...s, id: twin.id, instant: twin.instant ?? s.instant };
   });
   const staff = salon.staff.map((m) => ({
     ...m,

@@ -4,7 +4,7 @@ import { UserSearch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDate } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, problem } from "@/lib/supabase/client";
 import type { Customer } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
 import { DataTable } from "../data-table";
@@ -23,11 +23,7 @@ export function AdminCustomers({ customers, capped }: { customers: Customer[]; c
     setBusy(c.id);
     const { error } = await createClient().rpc("set_customer_status", { p_customer: c.id, p_status: status });
     setBusy("");
-    if (error)
-      return toast(
-        error.code === "P0001" || error.code === "42501" ? error.message : "Something went wrong. Check your connection and try again.",
-        "error",
-      );
+    if (error) return toast(problem(error), "error");
     toast(`${c.name || c.email} ${status === "suspended" ? "can no longer make bookings" : "can book again"}`);
     router.refresh();
   };
