@@ -123,7 +123,19 @@ declare
     ['postgres','link valid again','with x as (update public.invitations set expires_at = now() + interval ''1 day'' returning 1) select count(*) from x','1'],
     ['owner','accepts','select public.accept_invitation($token)','sandali'],
     ['owner','has the salon back','select (count(*) > 0)::text from public.bookings','true'],
-    ['owner','link works once','select public.accept_invitation($token)','!already used']
+    ['owner','link works once','select public.accept_invitation($token)','!already used'],
+    ['anon','cannot delete accounts','select public.delete_my_account()::text','!permission denied'],
+    ['stale','needs a recent password to delete','select public.delete_my_account()::text','!password again'],
+    ['owner','owner cannot delete own login','select public.delete_my_account()::text','!Only customer accounts'],
+    ['admin','admin cannot delete own login','select public.delete_my_account()::text','!Only customer accounts'],
+    ['sus','suspended customer cannot delete','select public.delete_my_account()::text','!suspended'],
+    ['ann','has upcoming visits','select (count(*) > 0)::text from public.bookings where status = ''confirmed'' and date > current_date','true'],
+    ['ann','deletes own account','select public.delete_my_account()::text',''],
+    ['ann','nothing left to see','select (select count(*) from public.profiles) + (select count(*) from public.bookings)','0'],
+    ['postgres','login and profile are gone','select (select count(*) from auth.users where id = $ann) + (select count(*) from public.profiles where id = $ann)','0'],
+    ['postgres','upcoming visits were cancelled','select count(*) from public.bookings where customer_name = ''Deleted customer'' and status in (''pending'', ''confirmed'') and date > current_date','0'],
+    ['postgres','past visit kept without the name','select concat_ws('' '', status, customer_name) from public.bookings where id = ''c0000000-0000-4000-8000-000000000001''','completed Deleted customer'],
+    ['ben','other customers are untouched','select (count(*) > 0)::text from public.bookings where customer_name = ''ben''','true']
   ];
   sql text; ok boolean; token text := ''; oldtoken text := '';
 begin
@@ -157,8 +169,10 @@ begin
     sql := replace(sql, '$dilini', quote_literal((select s.id from public.staff s where name = 'Dilini Fernando')));
     sql := replace(sql, '$ishara', quote_literal((select s.id from public.staff s where name = 'Ishara Gunaratne')));
     perform set_config('request.jwt.claims', case when who in ('anon', 'postgres') then '{}' else
-      json_build_object('sub', people->>(case who when 'admin1' then 'admin' else who end), 'role', 'authenticated',
-        'email', who || '@example.com', 'aal', case who when 'admin' then 'aal2' else 'aal1' end)::text end, true);
+      json_build_object('sub', people->>(case who when 'admin1' then 'admin' when 'stale' then 'ann' else who end), 'role', 'authenticated',
+        'email', who || '@example.com', 'aal', case who when 'admin' then 'aal2' else 'aal1' end,
+        'amr', json_build_array(json_build_object('method', 'password', 'timestamp',
+          extract(epoch from now())::bigint - case who when 'stale' then 3600 else 0 end)))::text end, true);
     begin
       perform set_config('role', case who when 'anon' then 'anon' when 'postgres' then 'postgres' else 'authenticated' end, true);
       v := null;

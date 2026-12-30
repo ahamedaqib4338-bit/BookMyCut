@@ -54,6 +54,8 @@ Row Level Security is on for every table. On top of that:
 
 There is one login page. The demo role switcher is removed.
 
+Customers can delete their own account after entering their password again. Upcoming appointments are cancelled, and past visits stay in the salon's records without the name. Suspended customers, owners and admins can't do this themselves.
+
 Owner links are copied and sent by the admin, for example over WhatsApp. Each works once, for 7 days, and only with the verified owner's email address. The database keeps a hash of the link, so it can't be read back. A salon has one owner login: when a new owner joins, the previous one loses access.
 
 Until stages 3 and 4, the login is real but the salons and bookings on screen still come from the browser. `src/components/session-sync.tsx` joins the two and is removed at the end.
