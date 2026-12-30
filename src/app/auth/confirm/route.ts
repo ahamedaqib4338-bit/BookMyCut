@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/viewer";
 
-/** Where the links in our emails land: confirming an address, or resetting a password. */
+/** Where the link in a password reset email lands. */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const next = safeNext(params.get("next"));
@@ -18,9 +18,5 @@ export async function GET(request: NextRequest) {
     ok = !(await supabase.auth.verifyOtp({ token_hash, type: (params.get("type") ?? "email") as EmailOtpType })).error;
   if (ok) redirect(next ?? "/login");
 
-  // A code only works in the browser that asked for it. By then the email address itself is confirmed.
-  if (next === "/reset-password") redirect("/forgot-password?notice=link");
-  const login = new URLSearchParams({ notice: code ? "confirmed" : "expired" });
-  if (next) login.set("next", next);
-  redirect(`/login?${login}`);
+  redirect("/forgot-password?notice=link");
 }

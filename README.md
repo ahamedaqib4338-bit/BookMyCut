@@ -19,7 +19,7 @@ Photos load from Unsplash, so presenting needs an internet connection.
 
 Logins are real and use Supabase. There are no demo accounts on this branch; the `main` branch keeps the demo with its role switcher.
 
-- **Customers** sign up at `/signup` and confirm their email. On `/account` they can edit their details, change their password or delete their account. Administrators see and suspend them under Admin > Customers.
+- **Customers** sign up at `/signup` and are logged in straight away. "Confirm email" must be off in Supabase, under Authentication > Sign In / Providers > Email. On `/account` they can edit their details, change their password or delete their account. Administrators see and suspend them under Admin > Customers.
 - **Salon owners** open a private link that an administrator creates under Admin > Owner logins.
 - **Administrators** sign up like a customer, then their user ID is added to the `admins` table by hand. They need an authenticator app code at every login.
 

@@ -48,7 +48,7 @@ Row Level Security is on for every table. On top of that:
 
 | Who | How they get in |
 | --- | --- |
-| Customer | Signs up with email and password, and confirms the email |
+| Customer | Signs up with email and password. No email confirmation for now; a code sent to their mobile comes later |
 | Salon owner | Opens a private link that an admin creates once the salon is published, and chooses their own password |
 | Admin | Added by hand in Supabase, with an authenticator app code required at every login |
 
@@ -80,11 +80,11 @@ This touches most of the app: 28 files use the browser storage today, and they n
 
 ## Needed before real salons use it
 
-- **A domain and an email service.** Until then Supabase only emails members of your own Supabase team, so customers and owners can't confirm their address and finish signing up.
+- **A domain and an email service.** Until then Supabase only emails members of your own Supabase team, so nobody else can reset a forgotten password.
 - **A paid Supabase plan.** Free projects can be paused after about a week of low activity, and their backups can't be downloaded.
 - **A decision on payment.** Payment stays simulated in these stages. Real bookings need PayHere or similar, or pay-at-salon with another way to collect the LKR 50.
 - **A privacy policy and terms**, because real names and phone numbers will be stored.
 
 ## Later
 
-Online payment, SMS reminders, owners filling in their own form for you to verify, customer complaints, and NestJS if it is ever needed.
+Mobile number verification by SMS code, online payment, SMS reminders, owners filling in their own form for you to verify, customer complaints, and NestJS if it is ever needed.
