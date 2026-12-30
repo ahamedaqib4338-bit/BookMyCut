@@ -15,20 +15,20 @@ import type {
 import {
   busyTimes,
   getSlots,
-  isInstant,
   isOfferLive,
   overlapping,
   SLOT_STEP,
   staffForService,
   startsInPast,
   type Busy,
+  type Diary,
 } from "./availability";
 import { addDays, formatDate, formatTime, lkr, nowMinutes, PLATFORM_FEE, todayKey, toMinutes, toTime } from "./format";
 import { getDb, setDb } from "./store";
 import type { Viewer } from "./viewer";
 
-type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
-const fail = (error: string) => ({ ok: false as const, error });
+export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
+export const fail = (error: string) => ({ ok: false as const, error });
 
 export const newId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -84,14 +84,7 @@ export const forgetCustomer = (id: string) =>
 
 /* ---------- Bookings ---------- */
 
-export interface BookingInput {
-  serviceId: string;
-  /** null = any available stylist */
-  staffId: string | null;
-  customerId: string;
-  date: string;
-  time: string;
-}
+/* Bookings are in the database. These serve the practice page, and visits agreed by inquiry until chat moves too. */
 
 const freshBookingId = (db: Database) => {
   let id: string;
@@ -100,74 +93,8 @@ const freshBookingId = (db: Database) => {
   return id;
 };
 
-/**
- * Books a haircut. Other services go through `sendInquiry`. The salon comes from the database, passed
- * through `withBrowserIds`; the booking itself is still kept in the browser.
- */
-export function createBooking(salon: PublicSalon, input: BookingInput): Result<Booking> {
-  const db = getDb();
-  const service = salon.services.find((s) => s.id === input.serviceId);
-  const customer = db.customers.find((c) => c.id === input.customerId);
-  if (!service || !customer || !isInstant(service))
-    return fail("This service is no longer available. Please choose another.");
-  // They may have been suspended after signing in.
-  if (customer.status === "suspended") return fail("This account has been suspended. Please contact support.");
-
-  // Check again at the last moment: the slot may have gone in another tab.
-  const staffIds = input.staffId ? [input.staffId] : staffForService(salon, service.id).map((s) => s.id);
-  const slot = getSlots({
-    salon,
-    staffIds,
-    duration: service.duration,
-    date: input.date,
-    diary: db,
-  }).find((s) => s.time === input.time);
-  if (!slot) return fail("That time has just been taken. Please pick another slot.");
-  const staff = salon.staff.find((s) => s.id === slot.staffIds[0])!;
-
-  const booking: Booking = {
-    id: freshBookingId(db),
-    salonId: salon.id,
-    customerId: customer.id,
-    serviceId: service.id,
-    staffId: staff.id,
-    salonName: salon.name,
-    customerName: customer.name,
-    serviceName: service.name,
-    staffName: staff.name,
-    duration: service.duration,
-    price: service.price,
-    fee: PLATFORM_FEE,
-    date: input.date,
-    time: input.time,
-    status: "confirmed",
-    type: "instant",
-    createdAt: new Date().toISOString(),
-  };
-  setDb((d) => ({ ...d, bookings: [...d.bookings, booking] }));
-  return { ok: true, value: booking };
-}
-
 export const setBookingStatus = (id: string, status: BookingStatus) =>
   setDb((db) => ({ ...db, bookings: db.bookings.map((b) => (b.id === id ? { ...b, status } : b)) }));
-
-/** For haircuts. A visit agreed by inquiry is changed by asking the salon. */
-export function rescheduleBooking(salon: PublicSalon, id: string, date: string, time: string): Result {
-  const db = getDb();
-  const booking = db.bookings.find((b) => b.id === id);
-  if (!booking || booking.type !== "instant" || !isUpcoming(booking)) return fail("This booking can no longer be changed.");
-  const free = getSlots({
-    salon,
-    staffIds: [booking.staffId],
-    duration: booking.duration,
-    date,
-    diary: db,
-    ignoreId: id,
-  }).some((s) => s.time === time);
-  if (!free) return fail("That time has just been taken. Please pick another slot.");
-  setDb((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === id ? { ...b, date, time } : b)) }));
-  return { ok: true, value: undefined };
-}
 
 /* ---------- Inquiries: ask, agree, pay ---------- */
 
@@ -189,14 +116,14 @@ const editInquiry = (db: Database, id: string, fn: (q: Inquiry) => Inquiry): Dat
 });
 
 /** Asks a named person about a service. Nothing is held until they accept. */
-export function sendInquiry(salon: PublicSalon, input: InquiryInput): Result<Inquiry> {
+export function sendInquiry(salon: PublicSalon, input: InquiryInput, diary: Diary): Result<Inquiry> {
   const db = getDb();
   const service = salon.services.find((s) => s.id === input.serviceId);
   const staff = service && staffForService(salon, service.id).find((s) => s.id === input.staffId);
   const customer = db.customers.find((c) => c.id === input.customerId);
   if (!service || !staff || !customer) return fail("This service is no longer available. Please choose another.");
   if (customer.status === "suspended") return fail("This account has been suspended. Please contact support.");
-  const free = getSlots({ salon, staffIds: [staff.id], duration: service.duration, date: input.date, diary: db });
+  const free = getSlots({ salon, staffIds: [staff.id], duration: service.duration, date: input.date, diary });
   if (!free.some((s) => s.time === input.time)) return fail("That time has just been taken. Please pick another time.");
 
   const inquiry: Inquiry = {
@@ -266,14 +193,19 @@ export interface Offer {
 }
 
 /** The salon says yes. The time is held in the calendar until the customer pays. */
-export function acceptInquiry(salon: PublicSalon, id: string, { date, time, duration, price }: Offer): Result {
+export function acceptInquiry(
+  salon: PublicSalon,
+  id: string,
+  { date, time, duration, price }: Offer,
+  diary: Diary,
+): Result {
   const db = getDb();
   const q = db.inquiries.find((x) => x.id === id);
   if (!q) return fail("This inquiry is no longer here.");
   const { state } = inquiryState(q, db.bookings);
   if (state === "offered" || state === "booked") return fail("You already accepted this.");
   if (!Number.isInteger(price) || price < 100 || price > 1000000) return fail("Enter a price of LKR 100 or more.");
-  const free = getSlots({ salon, staffIds: [q.staffId], duration, date, diary: db, bySalon: true });
+  const free = getSlots({ salon, staffIds: [q.staffId], duration, date, diary, bySalon: true });
   if (!free.some((s) => s.time === time)) return fail("This time is not free. Please pick another time.");
 
   const booking: Booking = {
@@ -359,7 +291,9 @@ export function payOffer(id: string): Result {
   return { ok: true, value: undefined };
 }
 
-/* ---------- The barber's own calendar ---------- */
+/* ---------- The practice page's calendar ---------- */
+
+/* The real one is in the database, with the same rules: see supabase/migrations. */
 
 const DAY = 24 * 60;
 
@@ -409,10 +343,10 @@ export const updateBlock = (id: string, patch: Partial<Pick<Block, "name">>) =>
 export const removeBlock = (id: string) => setDb((d) => ({ ...d, blocks: d.blocks.filter((b) => b.id !== id) }));
 
 /** The cut is taking longer. */
-export function addHalfHour(item: Busy): Result {
+export function addHalfHour(item: Busy, diary: Diary = getDb()): Result {
   const { salonId, staffId, date } = item.booking ?? item.block!;
   const next = overlapping(
-    busyTimes(getDb(), salonId, staffId, date).filter((x) => x.id !== item.id),
+    busyTimes(diary, salonId, staffId, date).filter((x) => x.id !== item.id),
     item.end,
     item.end + SLOT_STEP,
   );
@@ -423,20 +357,35 @@ export function addHalfHour(item: Busy): Result {
   return { ok: true, value: undefined };
 }
 
+/** From now, or the whole of a later day. */
+const closure = (date: string, minutes: number | null) => {
+  const start = date === todayKey() ? nowMinutes() : 0;
+  return { start, duration: Math.min(minutes ?? DAY, DAY - start) };
+};
+
+export function bookedWithin(
+  diary: Diary,
+  salonId: string,
+  staffIds: string[],
+  date: string,
+  minutes: number | null,
+): Booking[] {
+  const { start, duration } = closure(date, minutes);
+  return staffIds.flatMap((id) =>
+    busyTimes(diary, salonId, id, date).flatMap((x) =>
+      x.booking && x.start >= start && x.start < start + duration ? [x.booking] : [],
+    ),
+  );
+}
+
 /**
  * Closes from now for some minutes, or for the rest of the day with null. A later day closes whole.
  * Returns bookings inside that time, so the salon can call those customers.
  */
 export function closeFor(salonId: string, staffIds: string[], date: string, minutes: number | null): Booking[] {
-  const start = date === todayKey() ? nowMinutes() : 0;
-  const duration = Math.min(minutes ?? DAY, DAY - start);
+  const { start, duration } = closure(date, minutes);
   const group = newId("g");
-  const db = getDb();
-  const hit = staffIds.flatMap((id) =>
-    busyTimes(db, salonId, id, date).flatMap((x) =>
-      x.booking && x.start >= start && x.start < start + duration ? [x.booking] : [],
-    ),
-  );
+  const hit = bookedWithin(getDb(), salonId, staffIds, date, minutes);
   setDb((d) => ({
     ...d,
     blocks: [

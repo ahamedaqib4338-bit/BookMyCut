@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, CircleCheck, Clock, Send, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createBooking, sendInquiry } from "@/lib/actions";
+import { sendInquiry } from "@/lib/actions";
 import { isInstant, staffForService } from "@/lib/availability";
 import { formatDate, formatDuration, formatTime, lkr, PLATFORM_FEE } from "@/lib/format";
-import { withBrowserIds } from "@/lib/browser-salon";
-import { useCurrentCustomer, useDb, useReady } from "@/lib/store";
+import { agreedHere, bookingRef, toBooking } from "@/lib/bookings";
+import { loadBusy } from "@/lib/busy";
+import { getDb, useCurrentCustomer, useReady } from "@/lib/store";
+import { createClient, problem } from "@/lib/supabase/client";
 import type { Booking, Gender, Inquiry, PublicSalon, Service } from "@/lib/types";
 import { Photo } from "../photo";
-import { SlotPicker, type SlotValue } from "../slot-picker";
+import { LiveSlotPicker, type SlotValue } from "../slot-picker";
 import { Avatar, Button, ButtonLink, Field, FormError, inputClass, PageSkeleton } from "../ui";
 import { GuestDetails } from "./guest-details";
 import { Payment } from "./payment";
@@ -99,11 +101,8 @@ interface FlowProps {
 /** Waits for browser storage, so a saved draft can be the starting point. */
 export const BookingFlow = (props: FlowProps) => (useReady() ? <Flow {...props} /> : <PageSkeleton />);
 
-function Flow({ salon: live, initialService: asked, home }: FlowProps) {
-  const salon = withBrowserIds(live, useDb().salons);
+function Flow({ salon, initialService, home }: FlowProps) {
   const salonId = salon.id;
-  // Links carry the database's id for the service. The order is the same in both.
-  const initialService = salon.services[live.services.findIndex((s) => s.id === asked)]?.id ?? asked;
   const customer = useCurrentCustomer();
   const services = salon.services.filter((s) => staffForService(salon, s.id).length);
   const teamFor = (id: string) => (services.some((s) => s.id === id) ? staffForService(salon, id) : []);
@@ -118,6 +117,7 @@ function Flow({ salon: live, initialService: asked, home }: FlowProps) {
   const [slot, setSlot] = useState<SlotValue>(draft?.slot ?? { date: "", time: "" });
   const [text, setText] = useState(draft?.text ?? "");
   const [picked, setGender] = useState<Gender | "">(draft?.gender ?? "");
+  /** Paying, or sending the inquiry */
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
   const [booked, setBooked] = useState<Booking | null>(null);
@@ -180,30 +180,35 @@ function Flow({ salon: live, initialService: asked, home }: FlowProps) {
     setPaying(true);
     setError("");
     await new Promise((r) => setTimeout(r, 1400)); // stands in for the payment provider
-    const result = createBooking(salon, {
-      serviceId: service.id,
-      staffId: person?.id ?? null,
-      customerId: customer.id,
-      ...slot,
+    const { data, error } = await createClient().rpc("book_appointment", {
+      p_service: service.id,
+      p_staff: person?.id ?? null!, // null means anyone free
+      p_date: slot.date,
+      p_time: slot.time,
     });
     setPaying(false);
-    if (!result.ok) return timeTaken(result.error);
+    if (error) {
+      const text = problem(error);
+      return text.includes("just been taken") ? timeTaken(text) : setError(text);
+    }
     moved.current = true;
-    setBooked(result.value);
+    setBooked(toBooking(data, salonId));
   };
 
-  const send = () => {
+  const send = async () => {
     if (!service || !customer || !person) return;
     if (!gender) return setError("Please choose female, male or don't want to say.");
     if (text.trim().length < 3) return setError("Please write a short message.");
-    const result = sendInquiry(salon, {
-      serviceId: service.id,
-      staffId: person.id,
-      customerId: customer.id,
-      gender,
-      text,
-      ...slot,
-    });
+    setPaying(true);
+    setError("");
+    const blocks = await loadBusy(salonId);
+    setPaying(false);
+    if (!blocks) return setError("Something went wrong. Check your connection and try again.");
+    const result = sendInquiry(
+      salon,
+      { serviceId: service.id, staffId: person.id, customerId: customer.id, gender, text, ...slot },
+      { bookings: agreedHere(getDb().bookings), blocks },
+    );
     if (!result.ok) return timeTaken(result.error);
     moved.current = true;
     setSent(result.value);
@@ -235,7 +240,7 @@ function Flow({ salon: live, initialService: asked, home }: FlowProps) {
               ...(booked
                 ? [
                     ["Paid", lkr(booked.price + booked.fee)],
-                    ["Booking number", booked.id],
+                    ["Booking number", bookingRef(booked)],
                   ]
                 : []),
             ].map(([k, v]) => (
@@ -360,7 +365,7 @@ function Flow({ salon: live, initialService: asked, home }: FlowProps) {
             )}
 
             {step === 2 && service && (
-              <SlotPicker
+              <LiveSlotPicker
                 salon={salon}
                 staffIds={person ? [person.id] : team.map((m) => m.id)}
                 duration={service.duration}
@@ -425,12 +430,16 @@ function Flow({ salon: live, initialService: asked, home }: FlowProps) {
                 {!customer ? (
                   <GuestDetails next={`${home ?? `/salons/${salonId}`}/book`} onLeave={saveDraft} />
                 ) : instant ? (
-                  <Payment price={service.price} busy={paying} onPay={pay} />
+                  <>
+                    <FormError>{error}</FormError>
+                    <Payment price={service.price} busy={paying} onPay={pay} />
+                    <p className="mt-3 text-sm text-muted">The salon will see your name and phone number.</p>
+                  </>
                 ) : (
                   <>
                     {/* Beside the button, so it is seen on a phone. */}
                     <FormError>{error}</FormError>
-                    <Button size="lg" className="mt-3 w-full" onClick={send}>
+                    <Button size="lg" className="mt-3 w-full" disabled={paying} onClick={send}>
                       <Send className="size-5" /> Send inquiry
                     </Button>
                     <p className="mt-3 text-sm text-muted">

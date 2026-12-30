@@ -325,14 +325,14 @@ function SalonStep({ inquiry: q, state, booking }: StepProps) {
 }
 
 function AcceptForm({ inquiry: q, onClose }: { inquiry: Inquiry; onClose: () => void }) {
-  const db = useDb();
-  const { salon } = useOwnerSalon();
+  const { salon, bookings, blocks } = useOwnerSalon();
+  const diary = { bookings, blocks };
   const [price, setPrice] = useState(String(q.price));
   const [duration, setDuration] = useState(q.duration);
   const [slot, setSlot] = useState<SlotValue>({ date: q.date, time: q.time });
   const [changing, setChanging] = useState(false);
   const [error, setError] = useState("");
-  const query = { salon, staffIds: [q.staffId], duration, diary: db, bySalon: true };
+  const query = { salon, staffIds: [q.staffId], duration, diary, bySalon: true };
   const free = !!slot.time && getSlots({ ...query, date: slot.date }).some((s) => s.time === slot.time);
   const lengths = [...new Set([15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480, q.duration])].sort((a, b) => a - b);
 
@@ -343,7 +343,7 @@ function AcceptForm({ inquiry: q, onClose }: { inquiry: Inquiry; onClose: () => 
         className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          const result = acceptInquiry(salon, q.id, { ...slot, duration, price: Number(price) });
+          const result = acceptInquiry(salon, q.id, { ...slot, duration, price: Number(price) }, diary);
           if (!result.ok) return setError(result.error);
           toast(`Sent to ${q.customerName.split(" ")[0]}. Waiting for payment.`);
           onClose();
@@ -364,7 +364,7 @@ function AcceptForm({ inquiry: q, onClose }: { inquiry: Inquiry; onClose: () => 
           {!free && <p className="mt-1 text-sm">{slot.time ? "This time is not free. Pick another time." : "Pick a time."}</p>}
         </div>
         {changing && (
-          <SlotPicker salon={salon} staffIds={[q.staffId]} duration={duration} bySalon value={slot} onChange={setSlot} />
+          <SlotPicker salon={salon} staffIds={[q.staffId]} duration={duration} diary={diary} bySalon value={slot} onChange={setSlot} />
         )}
         <div className="grid grid-cols-2 gap-4">
           <Field label="Price (LKR)">

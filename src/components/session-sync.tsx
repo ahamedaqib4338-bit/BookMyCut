@@ -9,9 +9,9 @@ import { toast } from "./toast";
 import { PageSkeleton } from "./ui";
 
 /*
- * The login is real, but salons and bookings still live in the browser. These copy the real account
- * into that store so every screen agrees on who is signed in. They go once the screens read from
- * the database (stages 3 and 4 in docs/supabase-plan.md).
+ * The login is real, but inquiries and chats still live in the browser. These copy the real account
+ * into that store so every screen agrees on who is signed in. They go once chats are in the
+ * database too (stage 4 in docs/supabase-plan.md).
  */
 
 export function SessionSync() {

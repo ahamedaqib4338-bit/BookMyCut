@@ -3,17 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Coffee, Lock, MessageCircle, Phone, Plus, Scissors } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  addHalfHour,
-  closeFor,
-  fillSlot,
-  isUpcoming,
-  lastBookableDay,
-  removeBlock,
-  reopen,
-  updateBlock,
-  walkInNow,
-} from "@/lib/actions";
+import { isUpcoming, lastBookableDay, type Result } from "@/lib/actions";
 import { busyTimes, firstOnline, overlapping, shiftOn, SLOT_STEP, type Busy } from "@/lib/availability";
 import { addDays, formatDate, formatTime, lkr, nowMinutes, todayKey, toTime } from "@/lib/format";
 import { useDb } from "@/lib/store";
@@ -50,14 +40,14 @@ function useNow() {
 }
 
 export function DayCalendar() {
-  const { salon } = useOwnerSalon();
-  const db = useDb();
+  const { salon, act, ...diary } = useOwnerSalon();
   const now = useNow();
   const today = todayKey();
   const [picked, setPicked] = useState(today);
   const [personId, setPersonId] = useState(readPerson);
   const [openId, setOpenId] = useState("");
   const [closing, setClosing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [toCall, setToCall] = useState<Booking[]>([]);
 
   const person = salon.staff.find((s) => s.id === personId) ?? salon.staff[0];
@@ -71,7 +61,7 @@ export function DayCalendar() {
   const date = picked;
   const isToday = date === today;
   const past = date < today;
-  const busy = busyTimes(db, salon.id, person.id, date);
+  const busy = busyTimes(diary, salon.id, person.id, date);
   const shift = shiftOn(salon, person.id, date);
   const online = isToday ? firstOnline(salon, now) : 0;
   const closed = busy.find((x) => x.block?.kind === "closed" && (isToday ? x.start <= now && x.end > now : true));
@@ -85,10 +75,20 @@ export function DayCalendar() {
     (a, b) => a.at - b.at,
   );
 
-  const added = (result: ReturnType<typeof fillSlot>, text: string) => {
-    if (!result.ok) return toast(result.error, "error");
-    toast(text, "ok", { label: "Undo", run: () => removeBlock(result.value.id) });
+  /** One at a time, so a double tap doesn't add twice. */
+  const once = async <T,>(work: () => Promise<Result<T>>, then: (value: T) => void) => {
+    if (saving) return;
+    setSaving(true);
+    const result = await work();
+    setSaving(false);
+    if (result.ok) then(result.value);
+    else toast(result.error, "error");
   };
+  const undo = async (id: string) => {
+    const result = await act.remove(id);
+    if (!result.ok) toast(result.error, "error");
+  };
+  const added = (text: string) => (id: string) => toast(text, "ok", { label: "Undo", run: () => undo(id) });
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -163,10 +163,8 @@ export function DayCalendar() {
               <Button
                 variant="secondary"
                 size="lg"
-                onClick={() => {
-                  reopen(closed.block!);
-                  toast("You are open again");
-                }}
+                disabled={saving}
+                onClick={() => once(() => act.reopen(closed.block!), () => toast("You are open again"))}
               >
                 {isToday ? "I'm back" : "Open this day"}
               </Button>
@@ -176,7 +174,8 @@ export function DayCalendar() {
               {isToday && (
                 <button
                   type="button"
-                  onClick={() => added(walkInNow(salon.id, person.id), "Walk-in added")}
+                  disabled={saving}
+                  onClick={() => once(() => act.walkIn(person.id), added("Walk-in added"))}
                   className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-3xl bg-rose text-lg font-semibold text-white transition-colors hover:bg-ink"
                 >
                   <Scissors className="size-6" /> Walk-in now
@@ -218,7 +217,7 @@ export function DayCalendar() {
                 <button
                   type="button"
                   aria-label={`Fill ${clock(at)} with a phone booking`}
-                  onClick={() => added(fillSlot(salon.id, person.id, date, toTime(at)), `${clock(at)} is filled`)}
+                  onClick={() => once(() => act.fill(person.id, date, toTime(at)), added(`${clock(at)} is filled`))}
                   className="group flex min-h-16 w-full items-center gap-4 px-4 text-left transition-colors hover:bg-sand/60 active:bg-petal sm:px-5"
                 >
                   <span className="w-20 shrink-0 font-semibold tabular-nums">{clock(at)}</span>
@@ -246,9 +245,10 @@ export function DayCalendar() {
           onClose={() => setClosing(false)}
           onPick={(staffIds, minutes) => {
             setClosing(false);
-            const hit = closeFor(salon.id, staffIds, date, minutes);
-            if (hit.length) setToCall(hit);
-            else toast("Closed. No one can book this time.");
+            once(
+              () => act.close(staffIds, date, minutes),
+              (hit) => (hit.length ? setToCall(hit) : toast("Closed. No one can book this time.")),
+            );
           }}
         />
       )}
@@ -312,7 +312,8 @@ function BusyRow({ item, state, onOpen }: { item: Busy; state: "past" | "now" | 
 }
 
 function CallButton({ booking }: { booking: Booking }) {
-  const phone = useDb().customers.find((c) => c.id === booking.customerId)?.phone;
+  const { customers } = useDb();
+  const phone = booking.phone || customers.find((c) => c.id === booking.customerId)?.phone;
   return phone ? (
     <a
       href={`tel:${phone.replace(/[\s-]/g, "")}`}
@@ -326,21 +327,30 @@ function CallButton({ booking }: { booking: Booking }) {
 
 function Details({ item, past, onClose }: { item: Busy; past: boolean; onClose: () => void }) {
   const { booking, block } = item;
-  const { inquiries, base } = useOwnerSalon();
+  const { inquiries, base, act } = useOwnerSalon();
+  const [saving, setSaving] = useState(false);
   const { title, note } = describe(item);
   const inquiry = booking && inquiries.find((q) => q.bookingId === booking.id);
   const [name, setName] = useState(block?.name ?? "");
-  const saveName = () => block && name.trim() !== block.name && updateBlock(block.id, { name: name.trim() });
+  const run = async (work: () => Promise<Result>, text: string, close = true) => {
+    setSaving(true);
+    const result = await work();
+    setSaving(false);
+    toast(result.ok ? text : result.error, result.ok ? "ok" : "error");
+    if (result.ok && close) onClose();
+  };
+  const saveName = async () => {
+    if (!block || name.trim() === block.name) return;
+    const result = await act.rename(block.id, name.trim());
+    if (!result.ok) toast(result.error, "error");
+  };
   const longer = !past && block?.kind !== "closed" && booking?.status !== "completed" && (
     <Button
       size="lg"
       variant="secondary"
       className="w-full"
-      onClick={() => {
-        const result = addHalfHour(item);
-        if (!result.ok) toast(result.error, "error");
-        else toast(`Now ends at ${clock(item.end + SLOT_STEP)}`);
-      }}
+      disabled={saving}
+      onClick={() => run(() => act.longer(item), `Now ends at ${clock(item.end + SLOT_STEP)}`, false)}
     >
       <Plus className="size-5" /> 30 more minutes
     </Button>
@@ -390,11 +400,8 @@ function Details({ item, past, onClose }: { item: Busy; past: boolean; onClose: 
               <Button
                 size="lg"
                 variant="danger"
-                onClick={() => {
-                  removeBlock(block.id);
-                  toast("This time is free again");
-                  onClose();
-                }}
+                disabled={saving}
+                onClick={() => run(() => act.remove(block.id), "This time is free again")}
               >
                 Remove
               </Button>
@@ -414,11 +421,8 @@ function Details({ item, past, onClose }: { item: Busy; past: boolean; onClose: 
           <Button
             size="lg"
             className="w-full"
-            onClick={() => {
-              reopen(block);
-              toast("You are open again");
-              onClose();
-            }}
+            disabled={saving}
+            onClick={() => run(() => act.reopen(block), "You are open again")}
           >
             Open this time again
           </Button>

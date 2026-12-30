@@ -77,9 +77,10 @@ export const getSalon = cache(async (slug: string): Promise<PublicSalon | null> 
   return data && toSalon(data);
 });
 
-/** Every live salon in full, for moving bookings. Bookings are still in the browser, so the server can't narrow it yet. */
-export async function getLiveSalons(): Promise<PublicSalon[]> {
-  const { data, error } = await fullSalons(await createClient()).eq("status", "approved");
+/** The live ones among these salons, in full, for moving bookings. */
+export async function getLiveSalons(slugs: string[]): Promise<PublicSalon[]> {
+  if (!slugs.length) return [];
+  const { data, error } = await fullSalons(await createClient()).eq("status", "approved").in("slug", slugs);
   if (error) throw new Error(`Could not load the salons: ${error.message}`);
   return data.map(toSalon);
 }

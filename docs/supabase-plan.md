@@ -37,8 +37,8 @@ Differences from the demo:
 
 Row Level Security is on for every table. On top of that:
 
-1. **No double bookings.** The database refuses two active appointments that overlap for the same staff member, even if two people press Pay at the same moment.
-2. **The browser never sets the price.** Booking goes through one database function that looks up the price, adds the LKR 50 fee, checks hours and shifts, and picks the status.
+1. **No double bookings.** The database refuses two active appointments that overlap for the same staff member, even if two people press Pay at the same moment. Phone bookings, walk-ins and closed time count too: everything that takes time locks that salon's calendar first.
+2. **The browser never sets the price.** Booking goes through one database function that looks up the price, adds the LKR 50 fee, checks hours, shifts and the time kept for walk-ins, and picks the status.
 3. **Free times reveal nothing private.** Visitors get the busy times only, never who booked.
 4. **Only admins create and publish.** Publishing fails unless all three checks are ticked and the salon has services and staff.
 5. **Owners can't change verified details.** Name, address and login email are blocked in the database as well as in the form.
@@ -58,7 +58,7 @@ Customers can delete their own account after entering their password again. Upco
 
 Owner links are copied and sent by the admin, for example over WhatsApp. Each works once, for 7 days, and only with the verified owner's email address. The database keeps a hash of the link, so it can't be read back. A salon has one owner login: when a new owner joins, the previous one loses access.
 
-The public salon pages, the admin builder, enquiries and owner editing use the database. Until stage 4, bookings, chats and the barber's calendar still use the browser. `src/components/session-sync.tsx` joins the logins to it, and `src/lib/browser-salon.ts` matches database services and people to the browser's by name. Both are removed at the end.
+Everything except inquiries and their chats uses the database. A visit agreed in a chat is also still in the browser: `agreedHere` in `src/lib/bookings.ts` adds those to the database's bookings on screen, and `src/components/session-sync.tsx` joins the logins to the browser's data. Both are removed when chats move.
 
 ## Photos
 
@@ -73,17 +73,11 @@ Each stage is tested before the next one starts.
 1. **Database.** Create the project, tables, rules and sample data. Test each rule as a visitor, customer, owner and admin, including attempts to break them.
 2. **Logins.** Sign up, log in, password reset, owner invitations, admin codes, protected dashboards.
 3. **Salons.** Public pages (done), website builder (done), enquiries (done), owner editing (done) and photo uploads.
-4. **Bookings.** Live availability, booking, accept, decline, reschedule and cancel, plus the dashboard figures.
-   The screens now need more than the first database design has:
-   - `services`: whether it is booked at once or by inquiry. The `instant` column is in place and the builder and the owner's Services page save it, but `book_appointment` still follows the older salon-wide setting.
-   - `salons`: how many slots ahead online booking starts. The `lead_slots` column is in place, but `book_appointment` doesn't check it yet.
-   - `blocks`: phone bookings, walk-ins and closed time, included in the no-double-booking rule.
-   - `inquiries` and `messages`: readable only by that customer and that salon, with live updates.
+4. **Bookings.** Live availability, booking, reschedule, cancel, the salon's calendar and the dashboard figures (done). Inquiries and chat are next. Still needed:
+   - `inquiries` and `messages`: readable only by that customer and that salon, with live updates. An accepted one becomes a pending booking that holds its time for 24 hours.
    - `profiles`: gender, optional.
    - A login for each barber that opens only their own calendar, and alerts for new bookings.
 5. **Go online.** Merge to `main`, host it, connect the domain and email, and remove the sample salons.
-
-This touches most of the app: 28 files use the browser storage today, and they need to load from and save to the server instead.
 
 ## Needed before real salons use it
 

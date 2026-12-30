@@ -3,8 +3,8 @@
 import { CalendarSearch } from "lucide-react";
 import { useState } from "react";
 import { isEarning } from "@/lib/actions";
+import { bookingRef } from "@/lib/bookings";
 import { formatDate, formatTime, lkr } from "@/lib/format";
-import { useDb } from "@/lib/store";
 import type { Booking } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
 import { DataTable } from "../data-table";
@@ -14,7 +14,7 @@ export const BookingTable = ({ rows }: { rows: Booking[] }) => (
   <DataTable
     rows={rows}
     columns={[
-      { header: "Reference", cell: (b) => <span className="whitespace-nowrap tabular-nums text-muted">{b.id}</span> },
+      { header: "Reference", cell: (b) => <span className="whitespace-nowrap tabular-nums text-muted">{bookingRef(b)}</span> },
       { header: "Customer", cell: (b) => <span className="font-medium">{b.customerName}</span> },
       { header: "Salon", cell: (b) => b.salonName },
       { header: "Service", cell: (b) => b.serviceName },
@@ -29,16 +29,14 @@ export const BookingTable = ({ rows }: { rows: Booking[] }) => (
   />
 );
 
-export const newestFirst = (bookings: Booking[]) =>
-  [...bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
 const PAGE = 25;
 
-export function AdminBookings() {
-  const { bookings, salons } = useDb();
+/** `bookings` come newest first. */
+export function AdminBookings({ bookings }: { bookings: Booking[] }) {
+  const salons = [...new Map(bookings.map((b) => [b.salonId, b.salonName]))].sort((a, b) => a[1].localeCompare(b[1]));
   const [salonId, setSalonId] = useState("");
   const [shown, setShown] = useState(PAGE);
-  const rows = newestFirst(bookings.filter((b) => !salonId || b.salonId === salonId));
+  const rows = bookings.filter((b) => !salonId || b.salonId === salonId);
   return (
     <>
       <PageTitle title="Bookings">{rows.length} across the platform, newest first.</PageTitle>
@@ -52,9 +50,9 @@ export function AdminBookings() {
         className={`${inputClass} mb-5 max-w-sm`}
       >
         <option value="">All salons</option>
-        {salons.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
+        {salons.map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
           </option>
         ))}
       </select>
@@ -62,7 +60,7 @@ export function AdminBookings() {
         <BookingTable rows={rows.slice(0, shown)} />
       ) : (
         <EmptyState icon={CalendarSearch} title="No bookings yet">
-          This salon hasn&apos;t received any bookings.
+          They will appear here when customers book.
         </EmptyState>
       )}
       {rows.length > shown && (

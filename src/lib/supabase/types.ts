@@ -65,11 +65,69 @@ export type Database = {
         }
         Relationships: []
       }
+      blocks: {
+        Row: {
+          created_at: string
+          date: string
+          duration: number
+          during: unknown
+          group_id: string | null
+          id: string
+          kind: string
+          name: string
+          salon_id: string
+          staff_id: string
+          start_time: string
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          duration: number
+          during?: never
+          group_id?: string | null
+          id?: string
+          kind: string
+          name?: string
+          salon_id: string
+          staff_id: string
+          start_time: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          duration?: number
+          during?: never
+          group_id?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          salon_id?: string
+          staff_id?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blocks_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blocks_staff_id_salon_id_fkey"
+            columns: ["staff_id", "salon_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id", "salon_id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           created_at: string
           customer_id: string | null
           customer_name: string
+          customer_phone: string
           date: string
           duration: number
           during: unknown
@@ -92,6 +150,7 @@ export type Database = {
           created_at?: string
           customer_id?: string | null
           customer_name: string
+          customer_phone?: string
           date: string
           duration: number
           during?: never
@@ -113,6 +172,7 @@ export type Database = {
           created_at?: string
           customer_id?: string | null
           customer_name?: string
+          customer_phone?: string
           date?: string
           duration?: number
           during?: never
@@ -607,18 +667,19 @@ export type Database = {
     }
     Functions: {
       accept_invitation: { Args: { p_token: string }; Returns: string }
+      add_half_hour: { Args: { p_id: string }; Returns: undefined }
       book_appointment: {
         Args: {
           p_date: string
           p_service: string
           p_staff: string
           p_time: string
-          p_type: Database["public"]["Enums"]["booking_type"]
         }
         Returns: {
           created_at: string
           customer_id: string | null
           customer_name: string
+          customer_phone: string
           date: string
           duration: number
           during: unknown
@@ -643,17 +704,17 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      busy_times: {
-        Args: { p_from: string; p_salon: string; p_to: string }
-        Returns: {
-          date: string
-          duration: number
-          staff_id: string
-          start_time: string
-        }[]
+      busy_times: { Args: { p_slug: string }; Returns: Json }
+      close_time: {
+        Args: { p_date: string; p_minutes: number; p_staff: string[] }
+        Returns: Database["public"]["Tables"]["bookings"]["Row"][]
       }
       create_invitation: { Args: { p_salon: string }; Returns: string }
       delete_my_account: { Args: never; Returns: undefined }
+      fill_time: {
+        Args: { p_date: string; p_staff: string; p_time: string }
+        Returns: string
+      }
       invitation_details: {
         Args: { p_token: string }
         Returns: {
@@ -704,6 +765,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      walk_in: { Args: { p_staff: string }; Returns: string }
     }
     Enums: {
       booking_mode: "auto" | "manual"

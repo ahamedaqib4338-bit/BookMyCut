@@ -3,6 +3,7 @@
 import { CalendarSearch } from "lucide-react";
 import { useState } from "react";
 import { isOfferLive } from "@/lib/availability";
+import { bookingRef } from "@/lib/bookings";
 import { formatDate, formatTime, lkr, todayKey } from "@/lib/format";
 import type { Booking, BookingStatus } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
@@ -32,7 +33,7 @@ export function OwnerAppointments() {
   const term = q.trim().toLowerCase();
   const matching = bookings.filter(
     (b) =>
-      (!term || `${b.customerName} ${b.serviceName} ${b.id}`.toLowerCase().includes(term)) &&
+      (!term || `${b.customerName} ${b.serviceName} ${bookingRef(b)}`.toLowerCase().includes(term)) &&
       (!date || b.date === date) &&
       (!staff || b.staffId === staff),
   );

@@ -193,6 +193,10 @@ export interface Inquiry {
 
 export interface Booking {
   id: string;
+  /** The number people see. Missing on bookings still kept in the browser, where it is the id. */
+  reference?: string;
+  /** The customer's number, for the salon */
+  phone?: string;
   salonId: string;
   customerId: string;
   serviceId: string;
