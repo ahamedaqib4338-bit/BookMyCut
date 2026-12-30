@@ -1,6 +1,6 @@
 "use client";
 
-import type { Booking, BookingStatus, Customer, Enquiry, Salon, SalonStatus, Service, Session, Staff } from "./types";
+import type { Booking, BookingStatus, Customer, Enquiry, PublicSalon, Salon, SalonStatus, Service, Session, Staff } from "./types";
 import { getSlots, staffForService } from "./availability";
 import { addDays, nowMinutes, PLATFORM_FEE, todayKey, toMinutes } from "./format";
 import { getDb, setDb } from "./store";
@@ -59,7 +59,6 @@ export const forgetCustomer = (id: string) =>
 /* ---------- Bookings ---------- */
 
 export interface BookingInput {
-  salonId: string;
   serviceId: string;
   /** null = any available stylist */
   staffId: string | null;
@@ -69,12 +68,12 @@ export interface BookingInput {
   type: Booking["type"];
 }
 
-export function createBooking(input: BookingInput): Result<Booking> {
+/** The salon comes from the database; the booking itself is still kept in the browser. */
+export function createBooking(salon: PublicSalon, input: BookingInput): Result<Booking> {
   const db = getDb();
-  const salon = db.salons.find((s) => s.id === input.salonId && s.status === "approved");
-  const service = salon?.services.find((s) => s.id === input.serviceId);
+  const service = salon.services.find((s) => s.id === input.serviceId);
   const customer = db.customers.find((c) => c.id === input.customerId);
-  if (!salon || !service || !customer) return fail("This service is no longer available. Please choose another.");
+  if (!service || !customer) return fail("This service is no longer available. Please choose another.");
   // They may have been suspended after signing in.
   if (customer.status === "suspended") return fail("This account has been suspended. Please contact support.");
 
@@ -122,11 +121,10 @@ export const setBookingStatus = (id: string, status: BookingStatus) =>
   setDb((db) => ({ ...db, bookings: db.bookings.map((b) => (b.id === id ? { ...b, status } : b)) }));
 
 /** Moving a confirmed visit needs fresh approval at salons that approve manually. */
-export function rescheduleBooking(id: string, date: string, time: string): Result<BookingStatus> {
+export function rescheduleBooking(salon: PublicSalon, id: string, date: string, time: string): Result<BookingStatus> {
   const db = getDb();
   const booking = db.bookings.find((b) => b.id === id);
-  const salon = db.salons.find((s) => s.id === booking?.salonId);
-  if (!booking || !salon || !isUpcoming(booking)) return fail("This booking can no longer be changed.");
+  if (!booking || !isUpcoming(booking)) return fail("This booking can no longer be changed.");
   const free = getSlots({
     salon,
     staffIds: [booking.staffId],

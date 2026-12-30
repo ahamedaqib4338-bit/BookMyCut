@@ -4,20 +4,21 @@ import { ArrowUpRight, CalendarHeart, MapPin, Zap } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { lkr } from "@/lib/format";
+import type { PublicSalon } from "@/lib/types";
 import { Photo } from "./photo";
 import { startingPrice } from "./salon-card";
 import {
   ContactList,
   Gallery,
   HoursList,
+  isBookable,
+  isPreview,
   PreviewNote,
   ReviewList,
-  SalonUnavailable,
   ServiceMenu,
   TeamList,
-  useVisibleSalon,
 } from "./salon-sections";
-import { ButtonLink, PageSkeleton, Rating } from "./ui";
+import { ButtonLink, Rating } from "./ui";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="mt-14">
@@ -27,16 +28,14 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 /** The marketplace listing. The salon's own branded site is SalonSite. */
-export function SalonProfile({ id }: { id: string }) {
-  const { ready, salon, preview, bookable } = useVisibleSalon(id);
-  if (!salon) return ready ? <SalonUnavailable /> : <PageSkeleton />;
-
+export function SalonProfile({ salon }: { salon: PublicSalon }) {
+  const bookable = isBookable(salon);
   const from = startingPrice(salon);
   const bookHref = `/salons/${salon.id}/book`;
 
   return (
     <div className="wrap pb-20 pt-5">
-      {preview && (
+      {isPreview(salon) && (
         <div className="mb-4">
           <PreviewNote />
         </div>

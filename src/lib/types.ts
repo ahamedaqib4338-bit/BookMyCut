@@ -101,6 +101,15 @@ export interface Salon {
   registeredOn: string;
 }
 
+/** What anyone may see of a salon. The owner's name and the verification details stay with administrators. */
+export type PublicSalon = Omit<Salon, "ownerName" | "registrationNo" | "checks" | "registeredOn">;
+
+/** Enough of a salon for cards, search and filters. */
+export type SalonListing = Pick<
+  Salon,
+  "id" | "name" | "city" | "area" | "cover" | "rating" | "reviewCount" | "featured" | "bookingMode" | "status"
+> & { services: Pick<Service, "id" | "name" | "category" | "price">[] };
+
 export interface Customer {
   id: string;
   name: string;

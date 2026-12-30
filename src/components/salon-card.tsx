@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { MapPin, Zap } from "lucide-react";
 import { lkr } from "@/lib/format";
-import type { Salon } from "@/lib/types";
+import type { SalonListing } from "@/lib/types";
 import { Photo } from "./photo";
 import { ButtonLink, Rating } from "./ui";
 
-export const startingPrice = (s: Salon) => (s.services.length ? Math.min(...s.services.map((x) => x.price)) : null);
+export const startingPrice = (s: { services: { price: number }[] }) =>
+  (s.services.length ? Math.min(...s.services.map((x) => x.price)) : null);
 
-export function SalonCard({ salon }: { salon: Salon }) {
+export function SalonCard({ salon }: { salon: SalonListing }) {
   const from = startingPrice(salon);
   const shown = salon.services.slice(0, 3);
   const href = `/salons/${salon.id}`;

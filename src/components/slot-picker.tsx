@@ -6,7 +6,7 @@ import { lastBookableDay } from "@/lib/actions";
 import { getSlots } from "@/lib/availability";
 import { formatDate, formatTime, fromKey, todayKey, toKey } from "@/lib/format";
 import { useDb } from "@/lib/store";
-import type { Salon } from "@/lib/types";
+import type { PublicSalon } from "@/lib/types";
 
 const PARTS = [
   { label: "Morning", test: (t: string) => t < "12:00" },
@@ -28,7 +28,7 @@ export function SlotPicker({
   value,
   onChange,
 }: {
-  salon: Salon;
+  salon: PublicSalon;
   staffIds: string[];
   duration: number;
   ignoreId?: string;

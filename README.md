@@ -1,6 +1,6 @@
 # SalonConnect
 
-Salon discovery and booking platform for Sri Lanka, being moved from a browser-only demo to Supabase. Logins are real. Salons and bookings on screen are still sample data kept in the browser, and payment is simulated.
+Salon discovery and booking platform for Sri Lanka, being moved from a browser-only demo to Supabase. Logins are real, and the salon list and salon websites come from the database. The admin website builder, owner editing and bookings still use sample data kept in the browser, and payment is simulated.
 
 ## Run it
 
@@ -56,7 +56,7 @@ src/lib/availability  Slot calculation
 
 ## Supabase (in progress)
 
-Logins are real. Salons and bookings on screen still come from browser demo data, and move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
+Logins and the public salon pages are real. The builder, owner editing and bookings still use browser demo data, so changes made there don't reach the public pages yet. They move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
 
 - `supabase/migrations` holds every table, access rule and function, in the order they were applied.
 - `supabase/seed.sql` loads the sample salons.

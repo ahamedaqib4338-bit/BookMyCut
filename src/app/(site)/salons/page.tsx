@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ExploreSalons } from "@/components/explore-salons";
 import { Skeleton } from "@/components/ui";
+import { getSalonListings } from "@/lib/salons";
 
 export const metadata: Metadata = { title: "Explore salons" };
+
+const Results = async () => <ExploreSalons salons={await getSalonListings()} />;
 
 export default function SalonsPage() {
   return (
@@ -18,7 +21,7 @@ export default function SalonsPage() {
           </div>
         }
       >
-        <ExploreSalons />
+        <Results />
       </Suspense>
     </div>
   );

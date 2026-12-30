@@ -1,17 +1,13 @@
-"use client";
-
 import Link from "next/link";
-import { useDb } from "@/lib/store";
 import { lkr } from "@/lib/format";
+import { getSalonListings } from "@/lib/salons";
 import { Photo } from "./photo";
 import { SalonCard, startingPrice } from "./salon-card";
 import { Rating } from "./ui";
 
-const useLiveSalons = () => useDb().salons.filter((s) => s.status === "approved");
-
-export const FeaturedSalons = () => (
+export const FeaturedSalons = async () => (
   <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-    {useLiveSalons()
+    {(await getSalonListings())
       .filter((s) => s.featured)
       .slice(0, 6)
       .map((s) => (
@@ -20,10 +16,10 @@ export const FeaturedSalons = () => (
   </div>
 );
 
-export const PopularSalons = () => (
+export const PopularSalons = async () => (
   <ol className="grid gap-x-10 md:grid-cols-2">
-    {useLiveSalons()
-      .sort((a, b) => b.reviewCount - a.reviewCount)
+    {(await getSalonListings())
+      .toSorted((a, b) => b.reviewCount - a.reviewCount)
       .slice(0, 6)
       .map((s) => {
         const from = startingPrice(s);

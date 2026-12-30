@@ -1,4 +1,4 @@
-import type { Booking, Salon } from "./types";
+import type { Booking, PublicSalon } from "./types";
 import { fromKey, nowMinutes, todayKey, toMinutes, toTime } from "./format";
 
 const SLOT_STEP = 30;
@@ -10,7 +10,7 @@ export interface Slot {
 }
 
 interface SlotQuery {
-  salon: Salon;
+  salon: PublicSalon;
   staffIds: string[];
   duration: number;
   date: string;
@@ -59,5 +59,5 @@ export function getSlots({ salon, staffIds, duration, date, bookings, ignoreId, 
   return slots;
 }
 
-export const staffForService = (salon: Salon, serviceId: string) =>
+export const staffForService = (salon: PublicSalon, serviceId: string) =>
   salon.staff.filter((s) => s.serviceIds.includes(serviceId));

@@ -6,10 +6,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createBooking } from "@/lib/actions";
 import { staffForService } from "@/lib/availability";
 import { formatDate, formatDuration, formatTime, lkr, PLATFORM_FEE } from "@/lib/format";
-import { useCurrentCustomer, useDb, useReady } from "@/lib/store";
-import type { Booking } from "@/lib/types";
+import { useCurrentCustomer, useReady } from "@/lib/store";
+import type { Booking, PublicSalon } from "@/lib/types";
 import { Photo } from "../photo";
-import { SalonUnavailable } from "../salon-sections";
 import { SlotPicker, type SlotValue } from "../slot-picker";
 import { Avatar, Button, ButtonLink, FormError, PageSkeleton, StatusBadge } from "../ui";
 import { GuestDetails } from "./guest-details";
@@ -67,7 +66,7 @@ function storeDraft(draft: Draft | null) {
 }
 
 interface FlowProps {
-  salonId: string;
+  salon: PublicSalon;
   initialService: string;
   /** Set on a salon's own website, so the flow never links out to other salons. */
   home?: string;
@@ -76,13 +75,12 @@ interface FlowProps {
 /** Waits for browser storage, so a saved draft can be the starting point. */
 export const BookingFlow = (props: FlowProps) => (useReady() ? <Flow {...props} /> : <PageSkeleton />);
 
-function Flow({ salonId, initialService, home }: FlowProps) {
-  const { salons } = useDb();
+function Flow({ salon, initialService, home }: FlowProps) {
+  const salonId = salon.id;
   const customer = useCurrentCustomer();
-  const salon = salons.find((s) => s.id === salonId);
 
   const [draft] = useState(() => readDraft(salonId));
-  const [step, setStep] = useState(draft && salon?.services.some((s) => s.id === draft.serviceId) ? 3 : 0);
+  const [step, setStep] = useState(draft && salon.services.some((s) => s.id === draft.serviceId) ? 3 : 0);
   const [serviceId, setServiceId] = useState(draft?.serviceId ?? initialService);
   const [staffId, setStaffId] = useState(draft?.staffId ?? ANY);
   const [slot, setSlot] = useState<SlotValue>(draft?.slot ?? { date: "", time: "" });
@@ -105,8 +103,6 @@ function Flow({ salonId, initialService, home }: FlowProps) {
   const saveDraft = () => {
     storeDraft({ salonId, savedAt: Date.now(), serviceId, staffId, slot, mode });
   };
-
-  if (!salon || salon.status !== "approved") return <SalonUnavailable standalone={!!home} />;
 
   const go = (n: number) => {
     moved.current = true;
@@ -139,8 +135,7 @@ function Flow({ salonId, initialService, home }: FlowProps) {
     setPaying(true);
     setError("");
     await new Promise((r) => setTimeout(r, 1400)); // stands in for the payment provider
-    const result = createBooking({
-      salonId,
+    const result = createBooking(salon, {
       serviceId: service.id,
       staffId: stylist?.id ?? null,
       customerId: customer.id,

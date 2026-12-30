@@ -8,7 +8,7 @@ import { isUpcoming, rescheduleBooking, setBookingStatus, updateCustomer } from 
 import { formatDate, formatTime, isPhone, lkr } from "@/lib/format";
 import { useCurrentCustomer, useDb } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
-import type { Booking, Customer } from "@/lib/types";
+import type { Booking, Customer, PublicSalon } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
 import { AccountSettings } from "./customer-account";
 import { Photo } from "./photo";
@@ -30,7 +30,7 @@ import {
   type Errors,
 } from "./ui";
 
-export const CustomerDashboard = ({ viewer }: { viewer: Viewer }) => (
+export const CustomerDashboard = ({ viewer, salons }: { viewer: Viewer; salons: PublicSalon[] }) => (
   <WithViewer viewer={viewer}>
     {viewer.suspended && (
       <p className="wrap mt-8">
@@ -39,7 +39,7 @@ export const CustomerDashboard = ({ viewer }: { viewer: Viewer }) => (
         </span>
       </p>
     )}
-    <Dashboard />
+    <Dashboard salons={salons} />
   </WithViewer>
 );
 
@@ -51,7 +51,7 @@ const PAYMENT_NOTE: Record<Booking["status"], string> = {
   rejected: "released",
 };
 
-function Dashboard() {
+function Dashboard({ salons }: { salons: PublicSalon[] }) {
   const customer = useCurrentCustomer();
   const { bookings } = useDb();
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
@@ -64,6 +64,8 @@ function Dashboard() {
   const when = (b: Booking) => b.date + b.time;
   const upcoming = mine.filter(isUpcoming).sort((a, b) => when(a).localeCompare(when(b)));
   const past = mine.filter((b) => !isUpcoming(b)).sort((a, b) => when(b).localeCompare(when(a)));
+  const salonOf = (b: Booking) => salons.find((s) => s.id === b.salonId);
+  const movingSalon = moving && salonOf(moving);
   const list = tab === "upcoming" ? upcoming : past;
 
   return (
@@ -112,6 +114,7 @@ function Dashboard() {
               <BookingRow
                 key={b.id}
                 booking={b}
+                salon={salonOf(b)}
                 onCancel={() => setCancelling(b)}
                 onReschedule={() => setMoving(b)}
               />
@@ -133,7 +136,7 @@ function Dashboard() {
       </div>
 
       {editing && <ProfileForm customer={customer} onClose={() => setEditing(false)} />}
-      {moving && <Reschedule booking={moving} onClose={() => setMoving(null)} />}
+      {moving && movingSalon && <Reschedule booking={moving} salon={movingSalon} onClose={() => setMoving(null)} />}
       {cancelling && (
         <ConfirmDialog
           title="Cancel this appointment?"
@@ -156,17 +159,19 @@ function Dashboard() {
 
 function BookingRow({
   booking: b,
+  salon,
   onCancel,
   onReschedule,
 }: {
   booking: Booking;
+  /** Missing if the salon is no longer live. */
+  salon?: PublicSalon;
   onCancel: () => void;
   onReschedule: () => void;
 }) {
-  const salon = useDb().salons.find((s) => s.id === b.salonId);
   const upcoming = isUpcoming(b);
-  const canMove = salon?.status === "approved" && salon.staff.some((s) => s.id === b.staffId);
-  const canRebook = salon?.status === "approved" && salon.services.some((s) => s.id === b.serviceId);
+  const canMove = salon?.staff.some((s) => s.id === b.staffId);
+  const canRebook = salon?.services.some((s) => s.id === b.serviceId);
   return (
     <li className="card flex flex-col gap-5 p-5 sm:flex-row">
       <div className="relative h-32 shrink-0 overflow-hidden rounded-2xl bg-sand sm:h-auto sm:min-h-32 sm:w-36">
@@ -213,8 +218,7 @@ function BookingRow({
   );
 }
 
-function Reschedule({ booking, onClose }: { booking: Booking; onClose: () => void }) {
-  const salon = useDb().salons.find((s) => s.id === booking.salonId)!;
+function Reschedule({ booking, salon, onClose }: { booking: Booking; salon: PublicSalon; onClose: () => void }) {
   const [slot, setSlot] = useState<SlotValue>({ date: "", time: "" });
   const [error, setError] = useState("");
   return (
@@ -241,7 +245,7 @@ function Reschedule({ booking, onClose }: { booking: Booking; onClose: () => voi
           <Button
             disabled={!slot.time}
             onClick={() => {
-              const result = rescheduleBooking(booking.id, slot.date, slot.time);
+              const result = rescheduleBooking(salon, booking.id, slot.date, slot.time);
               if (!result.ok) {
                 setSlot({ ...slot, time: "" });
                 return setError(result.error);

@@ -4,27 +4,16 @@ import { Clock, Mail, MapPin, Phone, SearchX, Store } from "lucide-react";
 import { useState } from "react";
 import { categoryName } from "@/data/categories";
 import { DAY_NAMES, formatDuration, formatTime, lkr } from "@/lib/format";
-import { useDb, useReady } from "@/lib/store";
-import type { Salon } from "@/lib/types";
+import { useReady } from "@/lib/store";
+import type { PublicSalon } from "@/lib/types";
 import { Photo } from "./photo";
 import { Avatar, ButtonLink, EmptyState, Modal, Rating } from "./ui";
 
 /* Shared by the marketplace profile and each salon's own website. */
 
-/** Finds a salon the visitor may see. Admins and its owner can preview one that isn't live. */
-export function useVisibleSalon(id: string) {
-  const ready = useReady();
-  const { salons, session } = useDb();
-  const salon = salons.find((s) => s.id === id);
-  const live = salon?.status === "approved";
-  const insider = session?.role === "admin" || (session?.role === "owner" && session.salonId === id);
-  return {
-    ready,
-    salon: live || insider ? salon : undefined,
-    preview: !!salon && !live && insider,
-    bookable: live && salon.staff.some((s) => s.serviceIds.length),
-  };
-}
+/** Only admins and the salon's own team ever receive one that isn't live, so for them it's a preview. */
+export const isPreview = (salon: PublicSalon) => salon.status !== "approved";
+export const isBookable = (salon: PublicSalon) => !isPreview(salon) && salon.staff.some((s) => s.serviceIds.length);
 
 export const SalonUnavailable = ({ standalone }: { standalone?: boolean }) => (
   <div className="wrap py-20">
@@ -44,7 +33,7 @@ export const PreviewNote = () => (
   </p>
 );
 
-export function ServiceMenu({ salon, bookHref }: { salon: Salon; bookHref?: string }) {
+export function ServiceMenu({ salon, bookHref }: { salon: PublicSalon; bookHref?: string }) {
   if (!salon.services.length)
     return (
       <EmptyState icon={Store} title="Services coming soon">
@@ -81,7 +70,7 @@ export function ServiceMenu({ salon, bookHref }: { salon: Salon; bookHref?: stri
   ));
 }
 
-export const TeamList = ({ salon }: { salon: Salon }) => (
+export const TeamList = ({ salon }: { salon: PublicSalon }) => (
   <ul className="grid gap-4 sm:grid-cols-2">
     {salon.staff.map((m) => (
       <li key={m.id} className="card flex items-center gap-4 p-4">
@@ -95,7 +84,7 @@ export const TeamList = ({ salon }: { salon: Salon }) => (
   </ul>
 );
 
-export function Gallery({ salon }: { salon: Salon }) {
+export function Gallery({ salon }: { salon: PublicSalon }) {
   const [photo, setPhoto] = useState<string | null>(null);
   return (
     <>
@@ -128,7 +117,7 @@ export function Gallery({ salon }: { salon: Salon }) {
   );
 }
 
-export const ReviewList = ({ salon }: { salon: Salon }) =>
+export const ReviewList = ({ salon }: { salon: PublicSalon }) =>
   salon.reviews.length ? (
     <ul className="divide-y divide-line">
       {salon.reviews.map((r) => (
@@ -149,7 +138,7 @@ export const ReviewList = ({ salon }: { salon: Salon }) =>
     <p className="text-muted">No reviews yet. Be the first to visit.</p>
   );
 
-export function HoursList({ salon }: { salon: Salon }) {
+export function HoursList({ salon }: { salon: PublicSalon }) {
   const today = useReady() ? new Date().getDay() : -1;
   return (
     <dl className="space-y-2 text-sm">
@@ -166,7 +155,7 @@ export function HoursList({ salon }: { salon: Salon }) {
   );
 }
 
-export const ContactList = ({ salon }: { salon: Salon }) => (
+export const ContactList = ({ salon }: { salon: PublicSalon }) => (
   <ul className="space-y-2.5 text-sm text-muted">
     <li className="flex gap-2.5">
       <Phone className="size-4 shrink-0" /> {salon.phone}
