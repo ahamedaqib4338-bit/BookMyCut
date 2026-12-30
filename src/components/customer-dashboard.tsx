@@ -10,6 +10,7 @@ import { useCurrentCustomer, useDb } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
 import type { Booking, Customer } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
+import { AccountSettings } from "./customer-account";
 import { Photo } from "./photo";
 import { WithViewer } from "./session-sync";
 import { SlotPicker, type SlotValue } from "./slot-picker";
@@ -85,9 +86,7 @@ function Dashboard() {
         <Button variant="secondary" size="sm" className="mt-6" onClick={() => setEditing(true)}>
           <Pencil className="size-3.5" /> Edit profile
         </Button>
-        <Link href="/forgot-password" className="mt-4 block text-sm text-rose underline-offset-4 hover:underline">
-          Change password
-        </Link>
+        <AccountSettings customer={customer} />
       </aside>
 
       <div className="min-w-0">

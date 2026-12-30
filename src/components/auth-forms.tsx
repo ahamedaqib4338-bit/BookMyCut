@@ -19,7 +19,7 @@ const values = (e: FormEvent<HTMLFormElement>) => {
 };
 const hasErrors = (e: Errors) => Object.values(e).some(Boolean);
 const checkEmail = (v: string) => (isEmail(v) ? undefined : "Enter a valid email address");
-const checkPassword = (v: string) => (v.length < 8 ? "Use at least 8 characters" : undefined);
+export const checkPassword = (v: string) => (v.length < 8 ? "Use at least 8 characters" : undefined);
 const checkName = (v: string) => (v.trim().length < 2 ? "Enter your name" : undefined);
 
 const MESSAGES: Record<string, string> = {
@@ -35,7 +35,7 @@ const MESSAGES: Record<string, string> = {
   mfa_verification_failed: "That code didn't work. Enter the newest one from your app.",
   mfa_challenge_expired: "That took too long. Enter the newest code from your app.",
 };
-const explain = (e: AuthError) =>
+export const explain = (e: AuthError) =>
   MESSAGES[e.code ?? ""] ?? "Something went wrong. Check your connection and try again.";
 
 /** A full page load, so nothing rendered for the previous login is reused. */
@@ -71,6 +71,7 @@ const CheckEmail = ({ email, children }: { email: string; children: ReactNode })
 
 const NOTICES: Record<string, string> = {
   confirmed: "Your email is confirmed. Log in to continue.",
+  deleted: "Your account has been deleted.",
   expired: "That link has expired or was already used. Log in, or sign up again to get a new one.",
 };
 

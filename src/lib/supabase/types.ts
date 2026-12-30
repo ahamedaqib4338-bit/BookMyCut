@@ -647,6 +647,7 @@ export type Database = {
         }[]
       }
       create_invitation: { Args: { p_salon: string }; Returns: string }
+      delete_my_account: { Args: never; Returns: undefined }
       invitation_details: {
         Args: { p_token: string }
         Returns: {

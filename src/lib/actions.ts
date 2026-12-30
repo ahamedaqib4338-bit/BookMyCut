@@ -48,6 +48,14 @@ export function updateCustomer(id: string, patch: Partial<Customer>): Result {
   return { ok: true, value: undefined };
 }
 
+/** After an account is deleted, leaves nothing about that person in this browser. */
+export const forgetCustomer = (id: string) =>
+  setDb((db) => ({
+    ...db,
+    customers: db.customers.filter((c) => c.id !== id),
+    bookings: db.bookings.filter((b) => b.customerId !== id),
+  }));
+
 /* ---------- Bookings ---------- */
 
 export interface BookingInput {
