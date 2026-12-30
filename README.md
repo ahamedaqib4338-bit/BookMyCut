@@ -37,7 +37,7 @@ One record then produces the salon's own website (`/s/web-address`), its booking
 
 ```
 src/app          Routes: (site) marketplace, s/[slug] salon websites, owner, admin
-src/components   UI, grouped by booking, owner and admin
+src/components   UI, grouped by booking, owner and admin. The barber's day is owner/day-calendar
 src/data         Sample salons, categories, images and seeded bookings
 src/lib/types    Domain model
 src/lib/salon-rules  What a salon needs before it can go live
@@ -51,8 +51,11 @@ src/lib/availability  Slot calculation
 ## Prototype rules
 
 - LKR 50 is added per booking. Platform revenue counts confirmed and completed bookings.
-- Salons on automatic confirmation offer both Instant and Request booking. Salons on manual approval offer Request only.
-- Pending requests hold their time slot. Cancelled and declined bookings release it and count as fully refunded.
+- **Haircuts** are paid for and booked at once. **Everything else** starts with an inquiry to a named person. The rule is `isInstant` in `src/lib/availability.ts`; a salon can change it for each service.
+- An inquiry opens a chat. The salon accepts with a price, day and time, which holds the time for 24 hours. The customer then pays in the chat, and the booking is confirmed.
+- Bookings, unpaid offers, phone bookings, walk-ins and closed time share one calendar per person, so none of them can clash.
+- Online booking starts two half-hour slots from the one running now, so barbers keep room for walk-ins. Owners can change this under Settings.
+- Cancelled bookings free their time and count as fully refunded.
 
 ## Supabase (in progress)
 

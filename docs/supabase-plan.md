@@ -72,6 +72,13 @@ Each stage is tested before the next one starts.
 2. **Logins.** Sign up, log in, password reset, owner invitations, admin codes, protected dashboards.
 3. **Salons.** Public pages, website builder, enquiries, owner editing and photo uploads.
 4. **Bookings.** Live availability, booking, accept, decline, reschedule and cancel, plus the dashboard figures.
+   The screens now need more than the first database design has:
+   - `services`: whether it is booked at once or by inquiry. This replaces the salon-wide setting.
+   - `salons`: how many slots ahead online booking starts.
+   - `blocks`: phone bookings, walk-ins and closed time, included in the no-double-booking rule.
+   - `inquiries` and `messages`: readable only by that customer and that salon, with live updates.
+   - `profiles`: gender, optional.
+   - A login for each barber that opens only their own calendar, and alerts for new bookings.
 5. **Go online.** Merge to `main`, host it, connect the domain and email, and remove the sample salons.
 
 This touches most of the app: 28 files use the browser storage today, and they need to load from and save to the server instead.

@@ -4,6 +4,7 @@ import { Clock, Pencil, Plus, Scissors, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { CATEGORIES, categoryName } from "@/data/categories";
 import { deleteService, isUpcoming, newId, saveService } from "@/lib/actions";
+import { isInstant } from "@/lib/availability";
 import { formatDuration, lkr } from "@/lib/format";
 import type { CategoryId, Salon, Service } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
@@ -41,6 +42,7 @@ export function OwnerServices() {
                       <Clock className="size-3.5" /> {formatDuration(s.duration)}
                     </span>
                     <span>{categoryName(s.category)}</span>
+                    <span>{isInstant(s) ? "Book now" : "Send inquiry first"}</span>
                     {!team.length && (
                       <span className="text-amber-800">No staff assigned, so customers can&apos;t book it</span>
                     )}
@@ -115,6 +117,7 @@ function ServiceForm({ salon, service, onClose }: { salon: Salon; service?: Serv
               category: f.category as CategoryId,
               price,
               duration,
+              instant: f.instant ? f.instant === "yes" : undefined,
             },
             data.getAll("staff") as string[],
           );
@@ -136,6 +139,17 @@ function ServiceForm({ salon, service, onClose }: { salon: Salon; service?: Serv
         </Field>
         <Field label="Description" error={errors.description}>
           <textarea name="description" rows={2} defaultValue={service?.description} className={inputClass} />
+        </Field>
+        <Field label="How do customers book?">
+          <select
+            name="instant"
+            defaultValue={service?.instant === undefined ? "" : service.instant ? "yes" : "no"}
+            className={inputClass}
+          >
+            <option value="">Automatic: haircuts book now, others send inquiry</option>
+            <option value="yes">Book now</option>
+            <option value="no">Send inquiry first</option>
+          </select>
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Price (LKR)" error={errors.price}>

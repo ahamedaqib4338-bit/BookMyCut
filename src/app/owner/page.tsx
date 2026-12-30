@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { OwnerOverview } from "@/components/owner/overview";
+import { DayCalendar } from "@/components/owner/day-calendar";
 
-export const metadata: Metadata = { title: "Salon dashboard" };
+export const metadata: Metadata = { title: "Calendar" };
 
 export default function Page() {
-  return <OwnerOverview />;
+  return <DayCalendar />;
 }

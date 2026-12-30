@@ -1,9 +1,9 @@
-import type { Booking, BookingStatus, Customer, Database, Enquiry } from "@/lib/types";
-import { getSlots, staffForService } from "@/lib/availability";
-import { addDays, nowMinutes, PLATFORM_FEE, todayKey, toMinutes } from "@/lib/format";
+import type { Block, Booking, BookingStatus, Customer, Database, Enquiry, Inquiry, Message } from "@/lib/types";
+import { getSlots, isInstant, staffForService } from "@/lib/availability";
+import { addDays, formatDate, formatTime, lkr, nowMinutes, PLATFORM_FEE, todayKey, toMinutes } from "@/lib/format";
 import { SALONS } from "./salons";
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 const customer = (id: string, name: string, phone: string, city: string, joinedOn: string): Customer => ({
   id,
@@ -59,6 +59,8 @@ export const STATIC_DB: Database = {
   salons: SALONS,
   customers: CUSTOMERS,
   bookings: [],
+  blocks: [],
+  inquiries: [],
   enquiries: ENQUIRIES,
   session: null,
 };
@@ -79,6 +81,8 @@ export function createSeed(): Database {
   const rand = random(94);
   const pick = <T,>(items: T[]) => items[Math.floor(rand() * items.length)];
   const bookings: Booking[] = [];
+  const blocks: Block[] = [];
+  const inquiries: Inquiry[] = [];
 
   const place = (
     customerId: string,
@@ -95,7 +99,7 @@ export function createSeed(): Database {
       staffIds: staffForService(salon, service.id).map((s) => s.id),
       duration: service.duration,
       date,
-      bookings,
+      diary: { bookings, blocks },
       includePast: true,
     });
     if (!slots.length) return false;
@@ -119,7 +123,7 @@ export function createSeed(): Database {
       date,
       time: slot.time,
       status: finalStatus,
-      type: finalStatus === "pending" || salon.bookingMode === "manual" ? "request" : "instant",
+      type: isInstant(service) ? "instant" : "request",
       createdAt: `${addDays(date < today ? date : today, -1 - Math.floor(rand() * 4))}T${slot.time}:00`,
     });
     return true;
@@ -132,14 +136,72 @@ export function createSeed(): Database {
 
   // The demo customer's story
   placeNear("c1", "sandali", 0, 3, "confirmed");
-  placeNear("c1", "araliya", 3, 6, "pending");
+  placeNear("c1", "araliya", 3, 6, "confirmed");
   placeNear("c1", "lagoon-nails", 1, -9, "completed");
   placeNear("c1", "sandali", 3, -24, "completed");
   placeNear("c1", "seabreeze", 2, -31, "cancelled");
-  // Requests waiting for the demo salon
-  placeNear("c2", "sandali", 2, 1, "pending");
-  placeNear("c8", "sandali", 6, 2, "pending");
-  placeNear("c9", "sandali", 1, 4, "pending");
+  // Phone bookings the demo salon has already filled in for today
+  const demo = SALONS.find((s) => s.id === "sandali")!;
+  for (const [staffIndex, time, name] of [
+    [0, "11:00", "Mrs Silva"],
+    [0, "15:00", ""],
+    [1, "13:30", "Ruwan"],
+  ] as const) {
+    const staffId = demo.staff[staffIndex].id;
+    blocks.push({
+      ...{ id: `b${blocks.length + 1}`, salonId: demo.id, staffId, date: today, time, duration: 30, name },
+      kind: "phone",
+    });
+  }
+
+  // Inquiries waiting for the demo salon
+  const ask = (
+    customerId: string,
+    serviceIndex: number,
+    staffIndex: number,
+    offset: number,
+    gender: Inquiry["gender"],
+    talk: [from: "customer" | "salon", text: string][],
+    offerPrice?: number,
+  ) => {
+    const who = CUSTOMERS.find((c) => c.id === customerId)!;
+    const service = demo.services[serviceIndex];
+    const staff = demo.staff[staffIndex];
+    for (let n = 0; n < 5; n++) {
+      const date = addDays(today, offset + n);
+      const query = { salon: demo, staffIds: [staff.id], duration: service.duration, date };
+      const slots = getSlots({ ...query, diary: { bookings, blocks } });
+      if (!slots.length) continue;
+      const { time } = pick(slots);
+      const createdAt = new Date().toISOString();
+      const messages: Message[] = talk.map(([from, text]) => ({ from, text, at: createdAt }));
+      const shared = {
+        ...{ salonId: demo.id, customerId, serviceId: service.id, staffId: staff.id, salonName: demo.name },
+        ...{ customerName: who.name, serviceName: service.name, staffName: staff.name, duration: service.duration },
+        ...{ date, time, createdAt },
+      };
+      let bookingId: string | undefined;
+      if (offerPrice) {
+        bookingId = `SC-${10240 + bookings.length}`;
+        bookings.push({ ...shared, id: bookingId, price: offerPrice, fee: PLATFORM_FEE, status: "pending", type: "request" });
+        const text = `${staff.name} said yes: ${formatDate(date)}, ${formatTime(time)}, ${lkr(offerPrice)}`;
+        messages.push({ from: "note", text, at: createdAt });
+      }
+      inquiries.push({
+        ...shared,
+        ...{ id: `q${inquiries.length + 1}`, gender, phone: who.phone, price: service.price, messages, bookingId },
+        ...{ declined: false, unreadBySalon: !offerPrice, unreadByCustomer: false },
+      });
+      return;
+    }
+  };
+  ask("c2", 2, 1, 1, "female", [["customer", "Hi, I want light brown balayage. My hair is long and I coloured it black last year. Is that OK?"]]);
+  ask("c8", 6, 2, 2, "female", [["customer", "I need makeup for my friend's wedding. I must leave the salon by 4 PM."]], 9500);
+  ask("c9", 4, 0, 4, "male", [
+    ["customer", "How long does keratin take for short hair?"],
+    ["salon", "About 2 hours for short hair."],
+    ["customer", "Good. Can I come at this time?"],
+  ]);
 
   const others = CUSTOMERS.slice(1).map((c) => c.id);
   for (const salon of SALONS.filter((s) => s.status === "approved")) {
@@ -150,12 +212,11 @@ export function createSeed(): Database {
         place(pick(others), salon.id, Math.floor(rand() * salon.services.length), offset, (date, time) => {
           const past = date < today || (date === today && toMinutes(time) < nowMinutes());
           if (past) return roll < 0.1 ? "cancelled" : "completed";
-          if (offset > 0 && roll < (salon.bookingMode === "manual" ? 0.3 : 0.06)) return "pending";
           return roll > 0.95 ? "cancelled" : "confirmed";
         });
       }
     }
   }
 
-  return { ...STATIC_DB, bookings };
+  return { ...STATIC_DB, bookings, blocks, inquiries };
 }

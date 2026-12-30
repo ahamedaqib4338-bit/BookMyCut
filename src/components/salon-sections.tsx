@@ -3,6 +3,7 @@
 import { Clock, Mail, MapPin, Phone, SearchX, Store } from "lucide-react";
 import { useState } from "react";
 import { categoryName } from "@/data/categories";
+import { isInstant } from "@/lib/availability";
 import { DAY_NAMES, formatDuration, formatTime, lkr } from "@/lib/format";
 import { useDb, useReady } from "@/lib/store";
 import type { Salon } from "@/lib/types";
@@ -67,10 +68,13 @@ export function ServiceMenu({ salon, bookHref }: { salon: Salon; bookHref?: stri
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-5">
-                <span className="font-semibold tabular-nums">{lkr(s.price)}</span>
+                <span className="font-semibold tabular-nums">
+                  {!isInstant(s) && <span className="font-normal text-muted">From </span>}
+                  {lkr(s.price)}
+                </span>
                 {bookHref && (
-                  <ButtonLink href={`${bookHref}?service=${s.id}`} variant="soft" size="sm" aria-label={`Book ${s.name}`}>
-                    Book
+                  <ButtonLink href={`${bookHref}?service=${s.id}`} variant={isInstant(s) ? "primary" : "soft"} size="sm" aria-label={`${isInstant(s) ? "Book" : "Send inquiry for"} ${s.name}`}>
+                    {isInstant(s) ? "Book now" : "Send inquiry"}
                   </ButtonLink>
                 )}
               </div>
@@ -169,7 +173,10 @@ export function HoursList({ salon }: { salon: Salon }) {
 export const ContactList = ({ salon }: { salon: Salon }) => (
   <ul className="space-y-2.5 text-sm text-muted">
     <li className="flex gap-2.5">
-      <Phone className="size-4 shrink-0" /> {salon.phone}
+      <Phone className="size-4 shrink-0" />
+      <a href={`tel:${salon.phone.replace(/\s/g, "")}`} className="underline-offset-4 hover:text-rose hover:underline">
+        {salon.phone}
+      </a>
     </li>
     <li className="flex gap-2.5 break-all">
       <Mail className="size-4 shrink-0" /> {salon.email}

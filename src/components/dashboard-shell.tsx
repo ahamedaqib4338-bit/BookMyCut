@@ -26,8 +26,8 @@ export function DashboardShell({ nav, header, children }: { nav: NavItem[]; head
             <LogOut className="size-4" /> Log out
           </Button>
         </div>
-        <div className="px-5 pt-4 lg:px-6 lg:pt-7">{header}</div>
-        <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto px-4 py-4 lg:flex-col lg:py-6">
+        <div className="px-5 pt-2 lg:px-6 lg:pt-7">{header}</div>
+        <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto px-4 py-2 lg:flex-col lg:py-6">
           {nav.map(({ href, label, icon: Icon, badge }) => (
             <Link
               key={href}
@@ -51,7 +51,7 @@ export function DashboardShell({ nav, header, children }: { nav: NavItem[]; head
           </Button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-5 pb-28 pt-8 sm:px-8 lg:px-12 lg:pt-12">
+      <main className="min-w-0 flex-1 px-5 pb-28 pt-5 sm:px-8 sm:pt-8 lg:px-12 lg:pt-12">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
     </div>

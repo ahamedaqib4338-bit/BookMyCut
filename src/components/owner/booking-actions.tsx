@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { hasStarted, setBookingStatus } from "@/lib/actions";
 import { formatDate, formatTime } from "@/lib/format";
@@ -10,33 +9,6 @@ import { Button, ConfirmDialog } from "../ui";
 
 export function BookingActions({ booking: b }: { booking: Booking }) {
   const [cancelling, setCancelling] = useState(false);
-  const who = b.customerName.split(" ")[0];
-  if (b.status === "pending")
-    return (
-      <>
-        <Button
-          size="sm"
-          aria-label={`Accept ${b.customerName}'s request`}
-          onClick={() => {
-            setBookingStatus(b.id, "confirmed");
-            toast(`${who}'s booking is confirmed`);
-          }}
-        >
-          <Check className="size-4" /> Accept
-        </Button>
-        <Button
-          size="sm"
-          variant="danger"
-          aria-label={`Reject ${b.customerName}'s request`}
-          onClick={() => {
-            setBookingStatus(b.id, "rejected");
-            toast(`${who}'s request was declined`);
-          }}
-        >
-          <X className="size-4" /> Reject
-        </Button>
-      </>
-    );
   if (b.status === "confirmed")
     return (
       <>
@@ -47,10 +19,10 @@ export function BookingActions({ booking: b }: { booking: Booking }) {
             aria-label={`Mark ${b.customerName}'s appointment as completed`}
             onClick={() => {
               setBookingStatus(b.id, "completed");
-              toast("Marked as completed");
+              toast("Marked as done");
             }}
           >
-            Complete
+            Done
           </Button>
         )}
         <Button

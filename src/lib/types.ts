@@ -10,7 +10,6 @@ export type CategoryId =
   | "mens"
   | "spa";
 
-export type BookingMode = "auto" | "manual";
 /** Only administrators create salons. A draft is hidden until its checks pass and it is published. */
 export type SalonStatus = "draft" | "approved" | "suspended";
 export type ThemeId = "rose" | "sage" | "ocean" | "plum" | "terracotta" | "bronze" | "midnight";
@@ -25,6 +24,8 @@ export interface Service {
   price: number;
   /** Minutes */
   duration: number;
+  /** Set only when the salon overrides the usual rule. Read it through `isInstant` in lib/availability. */
+  instant?: boolean;
 }
 
 export interface Staff {
@@ -93,13 +94,19 @@ export interface Salon {
   hours: DayHours[];
   services: Service[];
   staff: Staff[];
-  bookingMode: BookingMode;
+  /**
+   * How far ahead online booking starts, counted in half-hour slots from the one running now.
+   * 2 at 10:10 means 11:00: the barber keeps 10:30 for people who walk in.
+   */
+  leadSlots: number;
   theme: ThemeId;
   registrationNo: string;
   checks: SalonChecks;
   status: SalonStatus;
   registeredOn: string;
 }
+
+export type Gender = "female" | "male" | "private";
 
 export interface Customer {
   id: string;
@@ -109,6 +116,57 @@ export interface Customer {
   city: string;
   joinedOn: string;
   status: "active" | "suspended";
+  /** Asked with the first inquiry, then remembered. */
+  gender?: Gender;
+}
+
+/** Time the salon filled in itself: a phone booking, a walk-in, or closed for a while. */
+export interface Block {
+  id: string;
+  salonId: string;
+  staffId: string;
+  date: string;
+  time: string;
+  duration: number;
+  kind: "phone" | "walkin" | "closed";
+  name: string;
+  /** Shared by the blocks made when the whole shop closes, so they reopen together. */
+  group?: string;
+}
+
+export interface Message {
+  /** "note" is written by the app, e.g. when an offer is made or paid. */
+  from: "customer" | "salon" | "note";
+  text: string;
+  at: string;
+}
+
+/**
+ * A customer asking for anything other than a haircut. Accepting it creates a pending booking,
+ * which holds the time until the customer pays.
+ */
+export interface Inquiry {
+  id: string;
+  salonId: string;
+  customerId: string;
+  serviceId: string;
+  staffId: string;
+  salonName: string;
+  customerName: string;
+  gender: Gender;
+  phone: string;
+  serviceName: string;
+  staffName: string;
+  price: number;
+  duration: number;
+  date: string;
+  time: string;
+  messages: Message[];
+  declined: boolean;
+  bookingId?: string;
+  unreadBySalon: boolean;
+  unreadByCustomer: boolean;
+  createdAt: string;
 }
 
 export interface Booking {
@@ -147,6 +205,8 @@ export interface Database {
   salons: Salon[];
   customers: Customer[];
   bookings: Booking[];
+  blocks: Block[];
+  inquiries: Inquiry[];
   enquiries: Enquiry[];
   session: Session;
 }

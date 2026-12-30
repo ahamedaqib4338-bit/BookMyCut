@@ -19,8 +19,9 @@ const LINKS = [
 
 export function SiteHeader() {
   const path = usePathname();
-  const { session, salons } = useDb();
+  const { session, salons, inquiries } = useDb();
   const customer = useCurrentCustomer();
+  const unread = inquiries.filter((q) => q.customerId === customer?.id && q.unreadByCustomer).length;
   // Tied to the path, so any navigation closes the menu.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;
@@ -42,6 +43,11 @@ export function SiteHeader() {
       >
         <Avatar name={name ?? "?"} className="size-9 text-xs" />
         <span className="max-w-32 truncate">{session.role === "customer" ? "My bookings" : "Dashboard"}</span>
+        {unread > 0 && (
+          <span className="rounded-full bg-rose px-2 py-0.5 text-xs text-white" aria-label={`${unread} new messages`}>
+            {unread}
+          </span>
+        )}
       </Link>
       <Button variant="ghost" size="sm" onClick={() => signOut()}>
         <LogOut className="size-4" /> Log out

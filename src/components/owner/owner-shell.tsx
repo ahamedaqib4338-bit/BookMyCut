@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarDays, LayoutDashboard, Scissors, Settings2, Store, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, List, MessageCircle, Scissors, Settings2, Store, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { isUpcoming, viewAsSalon } from "@/lib/actions";
+import { viewAsSalon } from "@/lib/actions";
 import { useDb } from "@/lib/store";
 import type { Viewer } from "@/lib/viewer";
 import { DashboardShell } from "../dashboard-shell";
@@ -11,11 +11,12 @@ import { inputClass, StatusBadge } from "../ui";
 
 /** The signed-in owner's salon and its bookings. Only use inside OwnerShell. */
 export function useOwnerSalon() {
-  const { salons, bookings, session } = useDb();
+  const { salons, bookings, inquiries, session } = useDb();
   const id = session?.role === "owner" ? session.salonId : "";
   return {
     salon: salons.find((s) => s.id === id) ?? salons[0],
     bookings: bookings.filter((b) => b.salonId === id),
+    inquiries: inquiries.filter((q) => q.salonId === id),
   };
 }
 
@@ -26,20 +27,22 @@ export const OwnerShell = ({ viewer, children }: { viewer: Viewer; children: Rea
 );
 
 function Shell({ mine, children }: { mine: Viewer["salons"]; children: ReactNode }) {
-  const { salon, bookings } = useOwnerSalon();
-  const pending = bookings.filter((b) => b.status === "pending" && isUpcoming(b)).length;
+  const { salon, inquiries } = useOwnerSalon();
+  const unread = inquiries.filter((q) => q.unreadBySalon).length;
   return (
     <DashboardShell
       nav={[
-        { href: "/owner", label: "Overview", icon: LayoutDashboard },
-        { href: "/owner/appointments", label: "Appointments", icon: CalendarDays, badge: pending },
+        { href: "/owner", label: "Calendar", icon: CalendarDays },
+        { href: "/owner/messages", label: "Messages", icon: MessageCircle, badge: unread },
+        { href: "/owner/appointments", label: "All bookings", icon: List },
         { href: "/owner/services", label: "Services", icon: Scissors },
         { href: "/owner/staff", label: "Staff", icon: Users },
         { href: "/owner/profile", label: "Salon profile", icon: Store },
-        { href: "/owner/preferences", label: "Preferences", icon: Settings2 },
+        { href: "/owner/preferences", label: "Settings", icon: Settings2 },
+        { href: "/owner/overview", label: "Overview", icon: LayoutDashboard },
       ]}
       header={
-        <>
+        <div className="flex items-center justify-between gap-3 lg:block">
           {mine.length > 1 ? (
             <label className="block text-xs text-muted">
               Managing
@@ -58,10 +61,10 @@ function Shell({ mine, children }: { mine: Viewer["salons"]; children: ReactNode
           ) : (
             <p className="font-medium">{salon.name}</p>
           )}
-          <div className="mt-3">
+          <div className="lg:mt-3">
             <StatusBadge status={salon.status} />
           </div>
-        </>
+        </div>
       }
     >
       {salon.status !== "approved" && (

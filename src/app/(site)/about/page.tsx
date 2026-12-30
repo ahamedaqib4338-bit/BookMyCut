@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "About" };
 const FACTS = [
   { title: "For customers", text: "Browse and compare for free. Each appointment adds one flat LKR 50 booking fee, shown before you pay." },
   { title: "For salons", text: "We verify your business and build your website for you. You set your own prices and hours, and receive the full service price." },
-  { title: "On your terms", text: "Salons choose between confirming bookings automatically and approving each request themselves." },
+  { title: "On your terms", text: "Haircuts are booked at once. For everything else you talk to the customer first, set the price, and they pay to confirm." },
 ];
 
 export default function AboutPage() {
