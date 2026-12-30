@@ -8,7 +8,7 @@ import type { PublicSalon, SalonListing } from "./types";
  * `id` is the web address (slug), as everywhere else in the app.
  */
 
-const CARD = "slug, name, city, area, cover, rating, review_count, featured, booking_mode, status";
+const CARD = "slug, name, city, area, cover, rating, review_count, featured, status";
 const FULL = `${CARD}, tagline, description, address, phone, email, gallery, theme,
   salon_hours(weekday, opens, closes, closed),
   services(id, name, description, category, price, duration),
@@ -25,11 +25,10 @@ export const getSalonListings = cache(async (): Promise<SalonListing[]> => {
     .order("name")
     .order("position", { referencedTable: "services" });
   if (error) throw new Error(`Could not load the salons: ${error.message}`);
-  return data.map(({ slug, review_count, booking_mode, ...s }) => ({
+  return data.map(({ slug, review_count, ...s }) => ({
     ...s,
     id: slug,
     reviewCount: review_count,
-    bookingMode: booking_mode,
   }));
 });
 
@@ -44,14 +43,17 @@ const fullSalons = (supabase: Awaited<ReturnType<typeof createClient>>) =>
     .limit(20, { referencedTable: "reviews" });
 type Row = NonNullable<Awaited<ReturnType<typeof fullSalons>>["data"]>[number];
 
+/** Until salons can store their own, as in stage 4 of docs/supabase-plan.md. */
+const LEAD_SLOTS = 2;
+
 const hhmm = (t: string) => t.slice(0, 5); // the database adds seconds
 
-function toSalon({ slug, review_count, booking_mode, salon_hours, staff, ...s }: Row): PublicSalon {
+function toSalon({ slug, review_count, salon_hours, staff, ...s }: Row): PublicSalon {
   return {
     ...s,
     id: slug,
     reviewCount: review_count,
-    bookingMode: booking_mode,
+    leadSlots: LEAD_SLOTS,
     hours: Array.from({ length: 7 }, (_, day) => {
       const h = salon_hours.find((x) => x.weekday === day);
       return h

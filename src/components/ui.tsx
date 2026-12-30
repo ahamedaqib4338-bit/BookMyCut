@@ -167,7 +167,7 @@ export function ConfirmDialog({
 /* ---------- Display ---------- */
 
 const STATUS: Record<BookingStatus | SalonStatus, [label: string, className: string]> = {
-  pending: ["Pending", "bg-amber-50 text-amber-800 ring-amber-200"],
+  pending: ["Waiting for payment", "bg-amber-50 text-amber-800 ring-amber-200"],
   confirmed: ["Confirmed", "bg-emerald-50 text-emerald-800 ring-emerald-200"],
   completed: ["Completed", "bg-sky-50 text-sky-800 ring-sky-200"],
   cancelled: ["Cancelled", "bg-stone-100 text-stone-600 ring-stone-200"],

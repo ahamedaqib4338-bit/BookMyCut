@@ -25,6 +25,7 @@ export function SlotPicker({
   staffIds,
   duration,
   ignoreId,
+  bySalon,
   value,
   onChange,
 }: {
@@ -32,10 +33,12 @@ export function SlotPicker({
   staffIds: string[];
   duration: number;
   ignoreId?: string;
+  /** The salon is choosing, so times kept for walk-ins show too */
+  bySalon?: boolean;
   value: SlotValue;
   onChange: (v: SlotValue) => void;
 }) {
-  const { bookings } = useDb();
+  const diary = useDb();
   const today = todayKey();
   const last = lastBookableDay();
   const [month, setMonth] = useState((value.date || today).slice(0, 7));
@@ -45,7 +48,7 @@ export function SlotPicker({
   const lead = (first.getDay() + 6) % 7; // weeks start on Monday
   const shift = (n: number) => setMonth(toKey(new Date(year, monthNo - 1 + n, 1)).slice(0, 7));
 
-  const query = { salon, staffIds, duration, bookings, ignoreId };
+  const query = { salon, staffIds, duration, diary, ignoreId, bySalon };
   const days = Array.from({ length: new Date(year, monthNo, 0).getDate() }, (_, i) => {
     const date = `${month}-${String(i + 1).padStart(2, "0")}`;
     return { date, slots: date < today || date > last ? [] : getSlots({ ...query, date }) };

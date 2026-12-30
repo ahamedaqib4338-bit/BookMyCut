@@ -8,10 +8,11 @@ import { CATEGORIES, CITIES } from "@/data/categories";
 import { SERVICE_TEMPLATES } from "@/data/service-templates";
 import { THEMES, themeStyle } from "@/data/themes";
 import { newId, saveSalon } from "@/lib/actions";
+import { isInstant } from "@/lib/availability";
 import { formatDuration, lkr, todayKey } from "@/lib/format";
 import { CHECKS, salonProblems, slugify, type Problem } from "@/lib/salon-rules";
 import { useDb } from "@/lib/store";
-import type { BookingMode, CategoryId, Enquiry, Salon, Service, Staff, ThemeId } from "@/lib/types";
+import type { CategoryId, Enquiry, Salon, Service, Staff, ThemeId } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
 import { HoursEditor, ImageFields } from "../salon-fields";
 import { SalonHero } from "../salon-site";
@@ -44,7 +45,7 @@ const blank = (e?: Enquiry): Salon => ({
   hours: Array.from({ length: 7 }, (_, d) => ({ open: "09:00", close: "18:00", closed: d === 0 })),
   services: [],
   staff: [],
-  bookingMode: "auto",
+  leadSlots: 2,
   status: "draft",
   registeredOn: todayKey(),
 });
@@ -371,17 +372,6 @@ function SalonBuilder({ initial, isNew = false, enquiry }: { initial: Salon; isN
               <HoursEditor hours={salon.hours} onChange={(hours) => set({ hours })} />
               <FormError>{errorFor("hours")}</FormError>
             </Panel>
-            <Panel title="Booking confirmation" note="The owner can change this later.">
-              <select
-                aria-label="Booking confirmation"
-                value={salon.bookingMode}
-                onChange={(e) => set({ bookingMode: e.target.value as BookingMode })}
-                className={inputClass}
-              >
-                <option value="auto">Confirm bookings automatically</option>
-                <option value="manual">Owner approves each booking</option>
-              </select>
-            </Panel>
           </>
         )}
 
@@ -555,6 +545,15 @@ function ServicesStep({ salon, set, errorFor }: StepProps) {
                 onChange={(e) => update(s.id, { description: e.target.value })}
                 className={`${inputClass} mt-3`}
               />
+              <label className="mt-3 flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={isInstant(s)}
+                  onChange={(e) => update(s.id, { instant: e.target.checked })}
+                  className="size-4 accent-rose"
+                />
+                Customers can book this now. Otherwise they send an inquiry first.
+              </label>
               {errorFor(s.id) && (
                 <p role="alert" className="mt-2 text-sm text-red-700">
                   {errorFor(s.id)}
@@ -698,7 +697,7 @@ function Review({ salon, problems, go }: { salon: Salon; problems: Problem[]; go
               ["Owner", salon.ownerName],
               ["Owner's login", salon.email],
               ["Location", [salon.address, salon.city].filter(Boolean).join(", ")],
-              ["Bookings", salon.bookingMode === "auto" ? "Confirmed automatically" : "Approved by the owner"],
+              ["Book now", salon.services.filter(isInstant).map((x) => x.name).join(", ") || "None"],
               ["Team", salon.staff.map((m) => m.name).filter(Boolean).join(", ")],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-6">

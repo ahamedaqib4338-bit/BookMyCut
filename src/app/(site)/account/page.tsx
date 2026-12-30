@@ -5,7 +5,8 @@ import { getLiveSalons } from "@/lib/salons";
 
 export const metadata: Metadata = { title: "My bookings" };
 
-export default async function Page() {
+export default async function Page({ searchParams }: PageProps<"/account">) {
+  const { view } = await searchParams;
   const viewer = await requireRole("customer");
-  return <CustomerDashboard viewer={viewer} salons={await getLiveSalons()} />;
+  return <CustomerDashboard viewer={viewer} salons={await getLiveSalons()} messages={view === "messages"} />;
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MapPin, Zap } from "lucide-react";
+import { isInstant } from "@/lib/availability";
 import { lkr } from "@/lib/format";
 import type { SalonListing } from "@/lib/types";
 import { Photo } from "./photo";
@@ -21,9 +22,9 @@ export function SalonCard({ salon }: { salon: SalonListing }) {
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
           className="transition-transform duration-700 group-hover:scale-105"
         />
-        {salon.bookingMode === "auto" && (
+        {salon.services.some(isInstant) && (
           <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium">
-            <Zap className="size-3 fill-rose text-rose" /> Instant booking
+            <Zap className="size-3 fill-rose text-rose" /> Book haircuts now
           </span>
         )}
       </Link>

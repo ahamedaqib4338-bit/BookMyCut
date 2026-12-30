@@ -58,7 +58,7 @@ Customers can delete their own account after entering their password again. Upco
 
 Owner links are copied and sent by the admin, for example over WhatsApp. Each works once, for 7 days, and only with the verified owner's email address. The database keeps a hash of the link, so it can't be read back. A salon has one owner login: when a new owner joins, the previous one loses access.
 
-The public salon pages read from the database. Until the rest of stages 3 and 4, the admin builder, owner editing and bookings still use the browser. `src/components/session-sync.tsx` joins the two and is removed at the end.
+The public salon pages read from the database. Until the rest of stages 3 and 4, the admin builder, owner editing and bookings still use the browser. `src/components/session-sync.tsx` joins the logins to it, and `src/lib/browser-salon.ts` matches database services and people to the browser's by name. Both are removed at the end.
 
 ## Photos
 
@@ -74,6 +74,13 @@ Each stage is tested before the next one starts.
 2. **Logins.** Sign up, log in, password reset, owner invitations, admin codes, protected dashboards.
 3. **Salons.** Public pages (done), website builder, enquiries, owner editing and photo uploads.
 4. **Bookings.** Live availability, booking, accept, decline, reschedule and cancel, plus the dashboard figures.
+   The screens now need more than the first database design has:
+   - `services`: whether it is booked at once or by inquiry. This replaces the salon-wide setting.
+   - `salons`: how many slots ahead online booking starts.
+   - `blocks`: phone bookings, walk-ins and closed time, included in the no-double-booking rule.
+   - `inquiries` and `messages`: readable only by that customer and that salon, with live updates.
+   - `profiles`: gender, optional.
+   - A login for each barber that opens only their own calendar, and alerts for new bookings.
 5. **Go online.** Merge to `main`, host it, connect the domain and email, and remove the sample salons.
 
 This touches most of the app: 28 files use the browser storage today, and they need to load from and save to the server instead.

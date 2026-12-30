@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarHeart, CalendarPlus, History, Pencil } from "lucide-react";
+import { CalendarHeart, CalendarPlus, History, MessageCircle, Pencil } from "lucide-react";
 import { useState } from "react";
 import { CITIES } from "@/data/categories";
 import { isUpcoming, rescheduleBooking, setBookingStatus, updateCustomer } from "@/lib/actions";
+import { withBrowserIds } from "@/lib/browser-salon";
 import { formatDate, formatTime, isPhone, lkr } from "@/lib/format";
 import { useCurrentCustomer, useDb } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
 import type { Booking, Customer, PublicSalon } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
 import { AccountSettings } from "./customer-account";
+import { InquiryChat, InquiryList } from "./inquiry-chat";
 import { Photo } from "./photo";
 import { WithViewer } from "./session-sync";
 import { SlotPicker, type SlotValue } from "./slot-picker";
@@ -30,7 +32,34 @@ import {
   type Errors,
 } from "./ui";
 
-export const CustomerDashboard = ({ viewer, salons }: { viewer: Viewer; salons: PublicSalon[] }) => (
+export const CustomerChat = ({ viewer, id }: { viewer: Viewer; id: string }) => (
+  <WithViewer viewer={viewer}>
+    <Chat id={id} />
+  </WithViewer>
+);
+
+function Chat({ id }: { id: string }) {
+  const { inquiries, session } = useDb();
+  const inquiry = inquiries.find((q) => q.id === id && session?.role === "customer" && q.customerId === session.customerId);
+  return (
+    <div className="wrap py-6 lg:py-10">
+      {inquiry ? (
+        <InquiryChat inquiry={inquiry} side="customer" back="/account?view=messages" />
+      ) : (
+        <EmptyState icon={MessageCircle} title="Message not found" action={<ButtonLink href="/account?view=messages">All messages</ButtonLink>} />
+      )}
+    </div>
+  );
+}
+
+interface DashboardProps {
+  /** Every live salon, from the database */
+  salons: PublicSalon[];
+  /** Open on the messages tab */
+  messages: boolean;
+}
+
+export const CustomerDashboard = ({ viewer, ...props }: DashboardProps & { viewer: Viewer }) => (
   <WithViewer viewer={viewer}>
     {viewer.suspended && (
       <p className="wrap mt-8">
@@ -39,7 +68,7 @@ export const CustomerDashboard = ({ viewer, salons }: { viewer: Viewer; salons: 
         </span>
       </p>
     )}
-    <Dashboard salons={salons} />
+    <Dashboard {...props} />
   </WithViewer>
 );
 
@@ -51,20 +80,26 @@ const PAYMENT_NOTE: Record<Booking["status"], string> = {
   rejected: "released",
 };
 
-function Dashboard({ salons }: { salons: PublicSalon[] }) {
+function Dashboard({ salons, messages }: DashboardProps) {
   const customer = useCurrentCustomer();
-  const { bookings } = useDb();
-  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const db = useDb();
+  const [tab, setTab] = useState<"upcoming" | "messages" | "past">(messages ? "messages" : "upcoming");
   const [editing, setEditing] = useState(false);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [moving, setMoving] = useState<Booking | null>(null);
   if (!customer) return null;
 
-  const mine = bookings.filter((b) => b.customerId === customer.id);
+  // Unpaid offers live in Messages until they are booked.
+  const mine = db.bookings.filter((b) => b.customerId === customer.id && b.status !== "pending");
+  const inquiries = db.inquiries.filter((q) => q.customerId === customer.id);
+  const unread = inquiries.filter((q) => q.unreadByCustomer).length;
   const when = (b: Booking) => b.date + b.time;
   const upcoming = mine.filter(isUpcoming).sort((a, b) => when(a).localeCompare(when(b)));
   const past = mine.filter((b) => !isUpcoming(b)).sort((a, b) => when(b).localeCompare(when(a)));
-  const salonOf = (b: Booking) => salons.find((s) => s.id === b.salonId);
+  const salonOf = (b: Booking) => {
+    const salon = salons.find((s) => s.id === b.salonId);
+    return salon && withBrowserIds(salon, db.salons);
+  };
   const movingSalon = moving && salonOf(moving);
   const list = tab === "upcoming" ? upcoming : past;
 
@@ -104,11 +139,23 @@ function Dashboard({ salons }: { salons: PublicSalon[] }) {
             onChange={setTab}
             options={[
               { value: "upcoming", label: "Upcoming", count: upcoming.length },
+              { value: "messages", label: "Messages", count: inquiries.length },
               { value: "past", label: "Previous", count: past.length },
             ]}
           />
         </div>
-        {list.length ? (
+        {unread > 0 && tab !== "messages" && (
+          <button
+            type="button"
+            onClick={() => setTab("messages")}
+            className="mb-5 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-blush px-5 text-left font-medium text-rose hover:bg-petal"
+          >
+            <MessageCircle className="size-5" /> {unread} new {unread === 1 ? "message" : "messages"}
+          </button>
+        )}
+        {tab === "messages" ? (
+          <InquiryList items={inquiries} side="customer" href={(id) => `/account/messages/${id}`} />
+        ) : list.length ? (
           <ul className="space-y-4">
             {list.map((b) => (
               <BookingRow
@@ -169,6 +216,7 @@ function BookingRow({
   onCancel: () => void;
   onReschedule: () => void;
 }) {
+  const inquiry = useDb().inquiries.find((q) => q.bookingId === b.id);
   const upcoming = isUpcoming(b);
   const canMove = salon?.staff.some((s) => s.id === b.staffId);
   const canRebook = salon?.services.some((s) => s.id === b.serviceId);
@@ -197,10 +245,15 @@ function BookingRow({
           {lkr(b.price + b.fee)} {PAYMENT_NOTE[b.status]}, ref {b.id}
         </p>
         <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
-          {upcoming && canMove && (
+          {upcoming && b.type === "instant" && canMove && (
             <Button variant="secondary" size="sm" onClick={onReschedule}>
               Reschedule
             </Button>
+          )}
+          {inquiry && (
+            <ButtonLink href={`/account/messages/${inquiry.id}`} variant="secondary" size="sm">
+              <MessageCircle className="size-4" /> Messages
+            </ButtonLink>
           )}
           {upcoming && (
             <Button variant="danger" size="sm" onClick={onCancel}>
@@ -226,7 +279,6 @@ function Reschedule({ booking, salon, onClose }: { booking: Booking; salon: Publ
       <p className="-mt-3 mb-6 text-sm text-muted">
         {booking.serviceName} with {booking.staffName}, currently {formatDate(booking.date)} at{" "}
         {formatTime(booking.time)}.
-        {salon.bookingMode === "manual" && " The salon will need to approve the new time."}
       </p>
       <SlotPicker
         salon={salon}
@@ -250,9 +302,7 @@ function Reschedule({ booking, salon, onClose }: { booking: Booking; salon: Publ
                 setSlot({ ...slot, time: "" });
                 return setError(result.error);
               }
-              toast(
-                `${result.value === "pending" ? "New time requested" : "Moved to"} ${formatDate(slot.date)}, ${formatTime(slot.time)}`,
-              );
+              toast(`Moved to ${formatDate(slot.date)}, ${formatTime(slot.time)}`);
               onClose();
             }}
           >

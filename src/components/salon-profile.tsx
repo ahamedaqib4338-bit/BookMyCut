@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CalendarHeart, MapPin, Zap } from "lucide-react";
+import { ArrowUpRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { lkr } from "@/lib/format";
@@ -101,16 +101,8 @@ export function SalonProfile({ salon }: { salon: PublicSalon }) {
             ) : (
               <p className="mt-3 text-sm text-muted">Online booking isn&apos;t open yet.</p>
             )}
-            <p className="mt-4 flex gap-2 text-sm text-muted">
-              {salon.bookingMode === "auto" ? (
-                <>
-                  <Zap className="size-4 shrink-0 text-rose" /> Instant confirmation available
-                </>
-              ) : (
-                <>
-                  <CalendarHeart className="size-4 shrink-0 text-rose" /> The salon approves each booking
-                </>
-              )}
+            <p className="mt-4 text-sm text-muted">
+              Haircuts: pay and book now. Other services: send an inquiry first.
             </p>
             <h2 className="mb-3 mt-6 border-t border-line pt-6 font-display text-xl">Opening hours</h2>
             <HoursList salon={salon} />
