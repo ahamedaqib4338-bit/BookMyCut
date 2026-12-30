@@ -1,6 +1,6 @@
 # SalonConnect
 
-Salon discovery and booking platform for Sri Lanka, being moved from a browser-only demo to Supabase. Logins are real. Salons live in the database: administrators create and publish them, owners edit them, and the public pages show them. Haircut bookings and each salon's calendar are in the database too. Inquiries and their chats are still kept in the browser, and payment is simulated.
+Salon discovery and booking platform for Sri Lanka, being moved from a browser-only demo to Supabase. Logins are real. Salons live in the database: administrators create and publish them, owners edit them, and the public pages show them. Bookings, inquiries, chats and each salon's calendar are in the database too. Payment is simulated.
 
 ## Run it
 
@@ -29,7 +29,7 @@ To present the platform, use the `main` branch: it has the role switcher and a w
 
 ## Practice page for barbers
 
-`/barber` opens the barber's calendar and messages for a sample salon, with no login. It uses only the sample data in that browser, so anyone can try it. It has its own copy of the calendar rules in `src/lib/actions.ts`; the real calendar's are in the database.
+`/barber` opens the barber's calendar and messages for a sample salon, with no login. It uses only the sample data in that browser, so anyone can try it. It has its own copy of the calendar and inquiry rules in `src/lib/actions.ts`; the real ones are in the database.
 
 ## How salons are added
 
@@ -47,8 +47,8 @@ src/components   UI, grouped by booking, owner and admin. The barber's day is ow
 src/data         Sample salons, categories, images and seeded bookings
 src/lib/types    Domain model
 src/lib/salon-rules  What a salon needs before it can go live
-src/lib/diary    Loads bookings and calendars on the server
-src/lib/actions  Inquiries, chats and the practice page, in the browser
+src/lib/diary    Loads bookings, calendars and chats on the server
+src/lib/actions  The practice page's changes, in the browser
 src/lib/store    Reads and localStorage persistence
 src/lib/availability  Slot calculation
 ```
@@ -66,7 +66,7 @@ src/lib/availability  Slot calculation
 
 ## Supabase (in progress)
 
-Logins, the public salon pages, the admin website builder, owner editing, enquiries, haircut bookings and the salon's calendar are real. Inquiries and chats are still in one browser, so a salon doesn't see them on another device yet, and a time agreed in a chat isn't held in the database. They move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
+Logins, the public salon pages, the admin website builder, owner editing, enquiries, bookings, the salon's calendar, inquiries and chats are real. Photo uploads and payment are not yet. They move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
 
 - `supabase/migrations` holds every table, access rule and function, in the order they were applied.
 - `supabase/seed.sql` loads the sample salons.

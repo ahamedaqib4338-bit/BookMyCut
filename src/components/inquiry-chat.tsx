@@ -2,23 +2,13 @@
 
 import Link from "next/link";
 import { ArrowLeft, CalendarCheck, Check, ChevronRight, Hourglass, MessageCircle, Phone, Send } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import {
-  acceptInquiry,
-  declineInquiry,
-  inquiryState,
-  markRead,
-  payOffer,
-  sendMessage,
-  withdrawOffer,
-  type InquiryState,
-  type Side,
-} from "@/lib/actions";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { inquiryState, type InquiryState, type Side } from "@/lib/actions";
 import { getSlots } from "@/lib/availability";
 import { formatDate, formatDuration, formatTime, lkr } from "@/lib/format";
-import { useDb } from "@/lib/store";
 import type { Booking, Gender, Inquiry } from "@/lib/types";
 import { Payment } from "./booking/payment";
+import type { ChatActions } from "./chat-actions";
 import { useOwnerSalon } from "./owner/owner-shell";
 import { SlotPicker, type SlotValue } from "./slot-picker";
 import { toast } from "./toast";
@@ -45,8 +35,14 @@ const Tag = ({ state, side }: { state: InquiryState; side: Side }) => (
 
 const phoneLink = (phone: string) => `tel:${phone.replace(/[\s-]/g, "")}`;
 
-export function InquiryList({ items, side, href }: { items: Inquiry[]; side: Side; href: (id: string) => string }) {
-  const { bookings } = useDb();
+interface ListProps {
+  items: Inquiry[];
+  bookings: Booking[];
+  side: Side;
+  href: (id: string) => string;
+}
+
+export function InquiryList({ items, bookings, side, href }: ListProps) {
   if (!items.length)
     return (
       <EmptyState icon={MessageCircle} title="No messages yet">
@@ -92,10 +88,22 @@ export function InquiryList({ items, side, href }: { items: Inquiry[]; side: Sid
   );
 }
 
-export function InquiryChat({ inquiry: q, side, back }: { inquiry: Inquiry; side: Side; back: string }) {
-  const { bookings, salons } = useDb();
+interface ChatProps {
+  /** With the whole conversation */
+  inquiry: Inquiry;
+  bookings: Booking[];
+  act: ChatActions;
+  side: Side;
+  back: string;
+}
+
+/** How often an open chat looks for new messages. */
+const CHECK_EVERY = 5_000;
+
+export function InquiryChat({ inquiry: q, bookings, act, side, back }: ChatProps) {
   const { state, booking } = inquiryState(q, bookings);
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const end = useRef<HTMLLIElement>(null);
   const unread = side === "salon" ? q.unreadBySalon : q.unreadByCustomer;
   const count = q.messages.length;
@@ -103,11 +111,19 @@ export function InquiryChat({ inquiry: q, side, back }: { inquiry: Inquiry; side
   const other =
     side === "salon"
       ? { name: q.customerName, detail: GENDER[q.gender], phone: q.phone }
-      : { name: q.staffName, detail: q.salonName, phone: salons.find((s) => s.id === q.salonId)?.phone ?? "" };
+      : { name: q.staffName, detail: q.salonName, phone: q.salonPhone ?? "" };
 
+  const read = useEffectEvent(() => act.read(q.id));
   useEffect(() => {
-    if (unread) markRead(q.id, side);
-  }, [unread, q.id, side]);
+    if (unread) read();
+  }, [unread, count]); // also when another message arrives before the first is marked
+  const check = useEffectEvent(() => {
+    if (document.visibilityState === "visible") act.check(q.id, count);
+  });
+  useEffect(() => {
+    const timer = setInterval(() => check(), CHECK_EVERY);
+    return () => clearInterval(timer);
+  }, []);
   const shown = useRef(count);
   useEffect(() => {
     // Not on opening: the details at the top come first.
@@ -175,18 +191,22 @@ export function InquiryChat({ inquiry: q, side, back }: { inquiry: Inquiry; side
       </ul>
 
       {side === "salon" ? (
-        <SalonStep key={state} inquiry={q} state={state} booking={booking} />
+        <SalonStep key={state} inquiry={q} state={state} booking={booking} act={act} />
       ) : (
-        <CustomerStep inquiry={q} state={state} booking={booking} />
+        <CustomerStep key={booking?.id} inquiry={q} state={state} booking={booking} act={act} />
       )}
 
       <form
         className="mt-4 flex items-end gap-2"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (!text.trim()) return;
-          sendMessage(q.id, side, text);
-          setText("");
+          if (!text.trim() || sending) return;
+          setSending(true);
+          const result = await act.send(q.id, text);
+          setSending(false);
+          // What was written stays in the box if it couldn't be sent.
+          if (result.ok) setText((now) => (now === text ? "" : now));
+          else toast(result.error, "error");
         }}
       >
         <textarea
@@ -204,7 +224,7 @@ export function InquiryChat({ inquiry: q, side, back }: { inquiry: Inquiry; side
           }}
           className={`${inputClass} field-sizing-content max-h-40 min-h-12 rounded-3xl px-5 py-3`}
         />
-        <Button type="submit" aria-label="Send message" disabled={!text.trim()} className="size-12 px-0">
+        <Button type="submit" aria-label="Send message" disabled={!text.trim() || sending} className="size-12 px-0">
           <Send className="size-5" />
         </Button>
       </form>
@@ -212,12 +232,11 @@ export function InquiryChat({ inquiry: q, side, back }: { inquiry: Inquiry; side
   );
 }
 
-type StepProps = { inquiry: Inquiry; state: InquiryState; booking?: Booking };
+type StepProps = { inquiry: Inquiry; state: InquiryState; booking?: Booking; act: ChatActions };
 
-function CustomerStep({ inquiry: q, state, booking }: StepProps) {
+function CustomerStep({ inquiry: q, state, booking, act }: StepProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   if (state === "booked" && booking)
     return (
       <p className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-5 text-emerald-900">
@@ -247,18 +266,17 @@ function CustomerStep({ inquiry: q, state, booking }: StepProps) {
       <p className="mt-2 text-center text-sm text-ink/75">This time is kept for you for 24 hours.</p>
       {open && (
         <Modal title="Pay and confirm" onClose={() => !busy && setOpen(false)}>
-          <FormError>{error}</FormError>
           <Payment
             price={booking.price}
             busy={busy}
             onPay={async () => {
               setBusy(true);
-              setError("");
               await new Promise((r) => setTimeout(r, 1400)); // stands in for the payment provider
-              const result = payOffer(q.id);
+              const result = await act.pay(booking.id);
               setBusy(false);
-              if (!result.ok) return setError(result.error);
-              toast("Paid. You are booked.");
+              // Not inside this form: it closes by itself when the salon has changed the offer.
+              if (result.ok) toast("Paid. You are booked.");
+              else toast(result.error, "error");
             }}
           />
         </Modal>
@@ -267,7 +285,8 @@ function CustomerStep({ inquiry: q, state, booking }: StepProps) {
   );
 }
 
-function SalonStep({ inquiry: q, state, booking }: StepProps) {
+function SalonStep({ inquiry: q, state, booking, act }: StepProps) {
+  const [saving, setSaving] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [refusing, setRefusing] = useState(false);
   const first = q.customerName.split(" ")[0];
@@ -289,8 +308,11 @@ function SalonStep({ inquiry: q, state, booking }: StepProps) {
         </span>
         <Button
           variant="secondary"
-          onClick={() => {
-            const result = withdrawOffer(q.id);
+          disabled={saving}
+          onClick={async () => {
+            setSaving(true);
+            const result = await act.withdraw(q.id);
+            setSaving(false);
             if (!result.ok) toast(result.error, "error");
           }}
         >
@@ -308,14 +330,17 @@ function SalonStep({ inquiry: q, state, booking }: StepProps) {
           Say no
         </Button>
       )}
-      {accepting && <AcceptForm inquiry={q} onClose={() => setAccepting(false)} />}
+      {accepting && <AcceptForm inquiry={q} act={act} onClose={() => setAccepting(false)} />}
       {refusing && (
         <ConfirmDialog
           title={`Say no to ${first}?`}
           action="Say no"
           keep="Go back"
           onClose={() => setRefusing(false)}
-          onConfirm={() => declineInquiry(q.id)}
+          onConfirm={async () => {
+            const result = await act.decline(q.id);
+            if (!result.ok) toast(result.error, "error");
+          }}
         >
           {first} will get a message that you can&apos;t do this one.
         </ConfirmDialog>
@@ -324,13 +349,14 @@ function SalonStep({ inquiry: q, state, booking }: StepProps) {
   );
 }
 
-function AcceptForm({ inquiry: q, onClose }: { inquiry: Inquiry; onClose: () => void }) {
+function AcceptForm({ inquiry: q, act, onClose }: { inquiry: Inquiry; act: ChatActions; onClose: () => void }) {
   const { salon, bookings, blocks } = useOwnerSalon();
   const diary = { bookings, blocks };
   const [price, setPrice] = useState(String(q.price));
   const [duration, setDuration] = useState(q.duration);
   const [slot, setSlot] = useState<SlotValue>({ date: q.date, time: q.time });
   const [changing, setChanging] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const query = { salon, staffIds: [q.staffId], duration, diary, bySalon: true };
   const free = !!slot.time && getSlots({ ...query, date: slot.date }).some((s) => s.time === slot.time);
@@ -341,9 +367,13 @@ function AcceptForm({ inquiry: q, onClose }: { inquiry: Inquiry; onClose: () => 
       <form
         noValidate
         className="space-y-5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          const result = acceptInquiry(salon, q.id, { ...slot, duration, price: Number(price) }, diary);
+          if (!/^\d+$/.test(price)) return setError("Enter a price in whole rupees.");
+          setSaving(true);
+          setError("");
+          const result = await act.accept(q.id, { ...slot, duration, price: Number(price) });
+          setSaving(false);
           if (!result.ok) return setError(result.error);
           toast(`Sent to ${q.customerName.split(" ")[0]}. Waiting for payment.`);
           onClose();
@@ -387,7 +417,7 @@ function AcceptForm({ inquiry: q, onClose }: { inquiry: Inquiry; onClose: () => 
           </Field>
         </div>
         <FormError>{error}</FormError>
-        <Button type="submit" size="lg" className="w-full" disabled={!free}>
+        <Button type="submit" size="lg" className="w-full" disabled={!free || saving}>
           Accept and ask for payment
         </Button>
       </form>

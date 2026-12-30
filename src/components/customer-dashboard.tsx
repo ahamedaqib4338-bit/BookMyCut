@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { CalendarHeart, CalendarPlus, History, MessageCircle, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CITIES } from "@/data/categories";
-import { isUpcoming, setBookingStatus, updateCustomer } from "@/lib/actions";
-import { agreedHere, bookingRef } from "@/lib/bookings";
+import { isUpcoming, updateCustomer } from "@/lib/actions";
+import { bookingRef } from "@/lib/bookings";
 import { busyIdOf } from "@/lib/busy";
 import { formatDate, formatTime, isPhone, lkr } from "@/lib/format";
-import { useCurrentCustomer, useDb } from "@/lib/store";
+import { useCurrentCustomer } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
-import type { Booking, Customer, PublicSalon } from "@/lib/types";
+import type { Booking, Customer, Inquiry, PublicSalon } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
+import { liveChat } from "./chat-actions";
 import { AccountSettings } from "./customer-account";
 import { InquiryChat, InquiryList } from "./inquiry-chat";
 import { Photo } from "./photo";
@@ -35,19 +37,31 @@ import {
 import { useFresh } from "./use-fresh";
 import { useSave } from "./use-save";
 
-export const CustomerChat = ({ viewer, id }: { viewer: Viewer; id: string }) => (
+interface ConversationProps {
+  /** With the whole conversation. Missing if there is none at this address. */
+  inquiry?: Inquiry;
+  bookings: Booking[];
+}
+
+export const CustomerChat = ({ viewer, ...props }: ConversationProps & { viewer: Viewer }) => (
   <WithViewer viewer={viewer}>
-    <Chat id={id} />
+    <Chat {...props} />
   </WithViewer>
 );
 
-function Chat({ id }: { id: string }) {
-  const { inquiries, session } = useDb();
-  const inquiry = inquiries.find((q) => q.id === id && session?.role === "customer" && q.customerId === session.customerId);
+function Chat({ inquiry, bookings }: ConversationProps) {
+  useFresh();
+  const router = useRouter();
   return (
     <div className="wrap py-6 lg:py-10">
       {inquiry ? (
-        <InquiryChat inquiry={inquiry} side="customer" back="/account?view=messages" />
+        <InquiryChat
+          inquiry={inquiry}
+          bookings={bookings}
+          act={liveChat(router.refresh)}
+          side="customer"
+          back="/account?view=messages"
+        />
       ) : (
         <EmptyState icon={MessageCircle} title="Message not found" action={<ButtonLink href="/account?view=messages">All messages</ButtonLink>} />
       )}
@@ -57,6 +71,8 @@ function Chat({ id }: { id: string }) {
 
 interface DashboardProps {
   bookings: Booking[];
+  /** Each with only its latest message */
+  inquiries: Inquiry[];
   /** The live salons those bookings are at */
   salons: PublicSalon[];
   /** Open on the messages tab */
@@ -84,11 +100,10 @@ const PAYMENT_NOTE: Record<Booking["status"], string> = {
   rejected: "released",
 };
 
-function Dashboard({ bookings, salons, messages }: DashboardProps) {
+function Dashboard({ bookings, inquiries, salons, messages }: DashboardProps) {
   useFresh();
   const { save } = useSave();
   const customer = useCurrentCustomer();
-  const db = useDb();
   const [tab, setTab] = useState<"upcoming" | "messages" | "past">(messages ? "messages" : "upcoming");
   const [editing, setEditing] = useState(false);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
@@ -96,10 +111,7 @@ function Dashboard({ bookings, salons, messages }: DashboardProps) {
   if (!customer) return null;
 
   // Unpaid offers live in Messages until they are booked.
-  const mine = [...bookings, ...agreedHere(db.bookings).filter((b) => b.customerId === customer.id)].filter(
-    (b) => b.status !== "pending",
-  );
-  const inquiries = db.inquiries.filter((q) => q.customerId === customer.id);
+  const mine = bookings.filter((b) => b.status !== "pending");
   const unread = inquiries.filter((q) => q.unreadByCustomer).length;
   const when = (b: Booking) => b.date + b.time;
   const upcoming = mine.filter(isUpcoming).sort((a, b) => when(a).localeCompare(when(b)));
@@ -159,13 +171,14 @@ function Dashboard({ bookings, salons, messages }: DashboardProps) {
           </button>
         )}
         {tab === "messages" ? (
-          <InquiryList items={inquiries} side="customer" href={(id) => `/account/messages/${id}`} />
+          <InquiryList items={inquiries} bookings={bookings} side="customer" href={(id) => `/account/messages/${id}`} />
         ) : list.length ? (
           <ul className="space-y-4">
             {list.map((b) => (
               <BookingRow
                 key={b.id}
                 booking={b}
+                inquiry={inquiries.find((q) => q.bookingId === b.id)}
                 salon={salonOf(b)}
                 onCancel={() => setCancelling(b)}
                 onReschedule={() => setMoving(b)}
@@ -197,10 +210,6 @@ function Dashboard({ bookings, salons, messages }: DashboardProps) {
           onConfirm={async () => {
             // The start time may have passed while this page was open.
             if (!isUpcoming(cancelling)) return toast("This appointment has already started", "error");
-            if (cancelling.type === "request") {
-              setBookingStatus(cancelling.id, "cancelled");
-              return toast("Appointment cancelled");
-            }
             const error = await save(
               createClient().rpc("set_booking_status", { p_booking: cancelling.id, p_status: "cancelled" }),
               "Appointment cancelled",
@@ -218,17 +227,19 @@ function Dashboard({ bookings, salons, messages }: DashboardProps) {
 
 function BookingRow({
   booking: b,
+  inquiry,
   salon,
   onCancel,
   onReschedule,
 }: {
   booking: Booking;
+  /** Where it was agreed, if it wasn't booked at once */
+  inquiry?: Inquiry;
   /** Missing if the salon is no longer live. */
   salon?: PublicSalon;
   onCancel: () => void;
   onReschedule: () => void;
 }) {
-  const inquiry = useDb().inquiries.find((q) => q.bookingId === b.id);
   const upcoming = isUpcoming(b);
   const canMove = salon?.staff.some((s) => s.id === b.staffId);
   const canRebook = salon?.services.some((s) => s.id === b.serviceId);

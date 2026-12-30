@@ -3,7 +3,7 @@ import { getSlots, isInstant, staffForService } from "@/lib/availability";
 import { addDays, formatDate, formatTime, lkr, nowMinutes, PLATFORM_FEE, todayKey, toMinutes } from "@/lib/format";
 import { SALONS } from "./salons";
 
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 const customer = (id: string, name: string, phone: string, city: string, joinedOn: string): Customer => ({
   id,

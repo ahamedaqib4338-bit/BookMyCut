@@ -1,6 +1,5 @@
 import {
   addHalfHour,
-  bookedWithin,
   closeFor,
   fail,
   fillSlot,
@@ -11,8 +10,8 @@ import {
   walkInNow,
   type Result,
 } from "@/lib/actions";
-import type { Busy, Diary } from "@/lib/availability";
-import { agreedHere, toBooking } from "@/lib/bookings";
+import type { Busy } from "@/lib/availability";
+import { toBooking } from "@/lib/bookings";
 import { createClient, problem } from "@/lib/supabase/client";
 import type { Block, Booking, OwnerSalon } from "@/lib/types";
 
@@ -44,8 +43,8 @@ export const practiceActions = (salonId: string): CalendarActions => ({
   setStatus: async (booking, status) => (setBookingStatus(booking.id, status), done),
 });
 
-export function liveActions(salon: OwnerSalon, diary: Diary, refresh: () => void): CalendarActions {
-  const supabase = createClient();
+/** Sends changes to the database, then reloads what the page shows. */
+export const sender = (refresh: () => void) =>
   async function send<T, V>(
     request: PromiseLike<{ data: T | null; error: { code?: string; message: string } | null }>,
     value: (data: T) => V,
@@ -54,7 +53,11 @@ export function liveActions(salon: OwnerSalon, diary: Diary, refresh: () => void
     // Also after a refusal: it means this screen is out of date.
     refresh();
     return error ? fail(problem(error)) : { ok: true, value: value(data as T) };
-  }
+  };
+
+export function liveActions(salon: OwnerSalon, refresh: () => void): CalendarActions {
+  const supabase = createClient();
+  const send = sender(refresh);
   const nothing = () => undefined;
   return {
     fill: (staffId, date, time) =>
@@ -62,22 +65,16 @@ export function liveActions(salon: OwnerSalon, diary: Diary, refresh: () => void
     walkIn: (staffId) => send(supabase.rpc("walk_in", { p_staff: staffId }), (id) => id),
     rename: (id, name) => send(supabase.from("blocks").update({ name }).eq("id", id), nothing),
     remove: (id) => send(supabase.from("blocks").delete().eq("id", id), nothing),
-    longer: async (item) =>
-      item.booking?.type === "request"
-        ? addHalfHour(item, diary)
-        : send(supabase.rpc("add_half_hour", { p_id: item.id }), nothing),
+    longer: (item) => send(supabase.rpc("add_half_hour", { p_id: item.id }), nothing),
     close: (staffIds, date, minutes) =>
-      send(supabase.rpc("close_time", { p_staff: staffIds, p_date: date, p_minutes: minutes! }), (rows) => [
-        ...rows.map((b) => toBooking(b, salon.id)),
-        ...bookedWithin({ bookings: agreedHere(diary.bookings), blocks: [] }, salon.id, staffIds, date, minutes),
-      ]),
+      send(supabase.rpc("close_time", { p_staff: staffIds, p_date: date, p_minutes: minutes! }), (rows) =>
+        rows.map((b) => toBooking(b, salon.id)),
+      ),
     reopen: (block) => {
       const entries = supabase.from("blocks").delete();
       return send(block.group ? entries.eq("group_id", block.group) : entries.eq("id", block.id), nothing);
     },
-    setStatus: async (booking, status) =>
-      booking.type === "request"
-        ? (setBookingStatus(booking.id, status), done)
-        : send(supabase.rpc("set_booking_status", { p_booking: booking.id, p_status: status }), nothing),
+    setStatus: (booking, status) =>
+      send(supabase.rpc("set_booking_status", { p_booking: booking.id, p_status: status }), nothing),
   };
 }

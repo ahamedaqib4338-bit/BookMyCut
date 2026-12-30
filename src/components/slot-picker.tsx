@@ -4,10 +4,8 @@ import { CalendarX, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { lastBookableDay } from "@/lib/actions";
 import { getSlots, type Diary } from "@/lib/availability";
-import { agreedHere } from "@/lib/bookings";
 import { loadBusy } from "@/lib/busy";
 import { formatDate, formatTime, fromKey, todayKey, toKey } from "@/lib/format";
-import { useDb } from "@/lib/store";
 import type { Block, PublicSalon } from "@/lib/types";
 import { Button } from "./ui";
 
@@ -37,7 +35,6 @@ interface PickerProps {
 
 /** For customers: asks the database what is taken each time it opens. */
 export function LiveSlotPicker(props: Omit<PickerProps, "diary" | "bySalon">) {
-  const { bookings } = useDb();
   const id = props.salon.id;
   const [busy, setBusy] = useState<Block[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -52,7 +49,7 @@ export function LiveSlotPicker(props: Omit<PickerProps, "diary" | "bySalon">) {
   useEffect(() => {
     load();
   }, [load]);
-  if (busy) return <SlotPicker {...props} diary={{ bookings: agreedHere(bookings), blocks: busy }} />;
+  if (busy) return <SlotPicker {...props} diary={{ bookings: [], blocks: busy }} />;
   return (
     <div className="flex min-h-48 flex-col items-center justify-center gap-4 rounded-2xl bg-sand/60 p-6 text-center text-sm text-muted" role="status">
       {failed ? "We couldn't load the free times. Check your connection." : "Loading free times"}

@@ -344,7 +344,7 @@ function Details({ item, past, onClose }: { item: Busy; past: boolean; onClose: 
     const result = await act.rename(block.id, name.trim());
     if (!result.ok) toast(result.error, "error");
   };
-  const longer = !past && block?.kind !== "closed" && booking?.status !== "completed" && (
+  const longer = !past && (block ? block.kind !== "closed" : booking!.status === "confirmed") && (
     <Button
       size="lg"
       variant="secondary"

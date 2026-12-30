@@ -1,7 +1,7 @@
 import type { Tables } from "./supabase/types";
-import type { Block, Booking } from "./types";
+import type { Block, Booking, Gender, Inquiry, Message } from "./types";
 
-/* Turns database rows into the app's bookings and calendar entries. `salonId` is the web address, as everywhere else. */
+/* Turns database rows into the app's bookings, calendar entries and inquiries. `salonId` is the web address, as everywhere else. */
 
 const hhmm = (t: string) => t.slice(0, 5); // the database adds seconds
 
@@ -43,12 +43,34 @@ export const toBlock = (k: BlockRow, salonId: string): Block => ({
   group: k.group_id ?? undefined,
 });
 
-/** Shown to people. Visits agreed by inquiry are still in the browser, where the id is the reference. */
 export const bookingRef = (b: Booking) => b.reference ?? b.id;
 
-/**
- * Visits agreed by inquiry stay in the browser until chat moves to the database. They hold real people's time,
- * so they join the database's bookings here. The sample data has short ids and is left out.
- */
-export const isReal = (x: { staffId: string }) => x.staffId.length === 36;
-export const agreedHere = (bookings: Booking[]) => bookings.filter((b) => b.type === "request" && isReal(b));
+export const toMessage = (m: Pick<Tables<"messages">, "sender" | "text" | "created_at">): Message => ({
+  from: m.sender as Message["from"],
+  text: m.text,
+  at: m.created_at,
+});
+
+export const toInquiry = (q: Omit<Tables<"inquiries">, "salon_id">, salonId: string, messages: Message[]): Inquiry => ({
+  id: q.id,
+  salonId,
+  customerId: q.customer_id,
+  serviceId: q.service_id ?? "",
+  staffId: q.staff_id ?? "",
+  salonName: q.salon_name,
+  customerName: q.customer_name,
+  gender: q.gender as Gender,
+  phone: q.customer_phone,
+  serviceName: q.service_name,
+  staffName: q.staff_name,
+  price: q.price,
+  duration: q.duration,
+  date: q.date,
+  time: hhmm(q.start_time),
+  messages,
+  declined: q.declined,
+  bookingId: q.booking_id ?? undefined,
+  unreadBySalon: q.unread_by_salon,
+  unreadByCustomer: q.unread_by_customer,
+  createdAt: q.created_at,
+});

@@ -3,12 +3,10 @@
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, CircleCheck, Clock, Send, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { sendInquiry } from "@/lib/actions";
 import { isInstant, staffForService } from "@/lib/availability";
 import { formatDate, formatDuration, formatTime, lkr, PLATFORM_FEE } from "@/lib/format";
-import { agreedHere, bookingRef, toBooking } from "@/lib/bookings";
-import { loadBusy } from "@/lib/busy";
-import { getDb, useCurrentCustomer, useReady } from "@/lib/store";
+import { bookingRef, toBooking, toInquiry } from "@/lib/bookings";
+import { useCurrentCustomer, useReady } from "@/lib/store";
 import { createClient, problem } from "@/lib/supabase/client";
 import type { Booking, Gender, Inquiry, PublicSalon, Service } from "@/lib/types";
 import { Photo } from "../photo";
@@ -168,7 +166,8 @@ function Flow({ salon, initialService, home }: FlowProps) {
     }
     go(2);
   };
-  const timeTaken = (message: string) => {
+  const refused = (message: string) => {
+    if (!message.includes("just been taken")) return setError(message);
     moved.current = true;
     setSlot({ ...slot, time: "" });
     setStep(2);
@@ -187,10 +186,7 @@ function Flow({ salon, initialService, home }: FlowProps) {
       p_time: slot.time,
     });
     setPaying(false);
-    if (error) {
-      const text = problem(error);
-      return text.includes("just been taken") ? timeTaken(text) : setError(text);
-    }
+    if (error) return refused(problem(error));
     moved.current = true;
     setBooked(toBooking(data, salonId));
   };
@@ -201,17 +197,18 @@ function Flow({ salon, initialService, home }: FlowProps) {
     if (text.trim().length < 3) return setError("Please write a short message.");
     setPaying(true);
     setError("");
-    const blocks = await loadBusy(salonId);
+    const { data, error } = await createClient().rpc("send_inquiry", {
+      p_service: service.id,
+      p_staff: person.id,
+      p_date: slot.date,
+      p_time: slot.time,
+      p_gender: gender,
+      p_text: text,
+    });
     setPaying(false);
-    if (!blocks) return setError("Something went wrong. Check your connection and try again.");
-    const result = sendInquiry(
-      salon,
-      { serviceId: service.id, staffId: person.id, customerId: customer.id, gender, text, ...slot },
-      { bookings: agreedHere(getDb().bookings), blocks },
-    );
-    if (!result.ok) return timeTaken(result.error);
+    if (error) return refused(problem(error));
     moved.current = true;
-    setSent(result.value);
+    setSent(toInquiry(data, salonId, []));
   };
 
   const done = booked ?? sent;

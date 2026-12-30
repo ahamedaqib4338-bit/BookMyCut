@@ -58,7 +58,9 @@ Customers can delete their own account after entering their password again. Upco
 
 Owner links are copied and sent by the admin, for example over WhatsApp. Each works once, for 7 days, and only with the verified owner's email address. The database keeps a hash of the link, so it can't be read back. A salon has one owner login: when a new owner joins, the previous one loses access.
 
-Everything except inquiries and their chats uses the database. A visit agreed in a chat is also still in the browser: `agreedHere` in `src/lib/bookings.ts` adds those to the database's bookings on screen, and `src/components/session-sync.tsx` joins the logins to the browser's data. Both are removed when chats move.
+Everything except the practice page at `/barber` uses the database. `src/components/session-sync.tsx` also copies the login into the browser's data, so the header and dashboards agree on who is signed in.
+
+An accepted inquiry becomes a pending booking that holds its time for 24 hours. When it runs out, the next person to take time at that salon frees it, and until then it already counts as free. Only paying confirms it: the salon can't. Chats can be read by that customer and that salon only, not by administrators. An open chat looks for new messages every 5 seconds.
 
 ## Photos
 
@@ -73,9 +75,7 @@ Each stage is tested before the next one starts.
 1. **Database.** Create the project, tables, rules and sample data. Test each rule as a visitor, customer, owner and admin, including attempts to break them.
 2. **Logins.** Sign up, log in, password reset, owner invitations, admin codes, protected dashboards.
 3. **Salons.** Public pages (done), website builder (done), enquiries (done), owner editing (done) and photo uploads.
-4. **Bookings.** Live availability, booking, reschedule, cancel, the salon's calendar and the dashboard figures (done). Inquiries and chat are next. Still needed:
-   - `inquiries` and `messages`: readable only by that customer and that salon, with live updates. An accepted one becomes a pending booking that holds its time for 24 hours.
-   - `profiles`: gender, optional.
+4. **Bookings.** Live availability, booking, reschedule, cancel, the salon's calendar, inquiries, chat and the dashboard figures (done). Still needed:
    - A login for each barber that opens only their own calendar, and alerts for new bookings.
 5. **Go online.** Merge to `main`, host it, connect the domain and email, and remove the sample salons.
 

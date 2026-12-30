@@ -19,9 +19,9 @@ const LINKS = [
 
 export function SiteHeader() {
   const path = usePathname();
-  const { session, inquiries } = useDb();
+  const { session } = useDb();
   const customer = useCurrentCustomer();
-  const unread = inquiries.filter((q) => q.customerId === customer?.id && q.unreadByCustomer).length;
+  const unread = session?.role === "customer" ? session.unread : 0;
   // Tied to the path, so any navigation closes the menu.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;

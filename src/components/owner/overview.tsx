@@ -47,7 +47,7 @@ export function OwnerOverview() {
       <div className="mt-10 grid gap-10 xl:grid-cols-2">
         <DashboardOverviewSection title="Waiting for your answer" href="/owner/messages">
           {waiting.length ? (
-            <InquiryList items={waiting.slice(0, 5)} side="salon" href={(id) => `/owner/messages/${id}`} />
+            <InquiryList items={waiting.slice(0, 5)} bookings={all} side="salon" href={(id) => `/owner/messages/${id}`} />
           ) : (
             <EmptyState icon={CalendarCheck} title="All caught up">
               New inquiries will appear here.

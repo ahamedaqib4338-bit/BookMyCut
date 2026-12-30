@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, type ReactNode } from "react";
 import { viewAsSalon } from "@/lib/actions";
 import type { Diary } from "@/lib/availability";
-import { agreedHere, isReal } from "@/lib/bookings";
 import { useDb } from "@/lib/store";
-import type { OwnerSalon } from "@/lib/types";
+import type { Inquiry, OwnerSalon } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
+import { liveChat, practiceChat } from "../chat-actions";
 import { DashboardShell } from "../dashboard-shell";
 import { WithViewer } from "../session-sync";
 import { inputClass, StatusBadge } from "../ui";
@@ -18,7 +18,15 @@ import { liveActions, practiceActions } from "./calendar-actions";
 /** Set by the practice pages, which show a sample salon without a login. */
 export const Practice = createContext("");
 
-const Owner = createContext<{ viewer: Viewer; salons: OwnerSalon[]; diary: Diary } | null>(null);
+interface OwnerData {
+  viewer: Viewer;
+  salons: OwnerSalon[];
+  diary: Diary;
+  /** Each with only its latest message */
+  inquiries: Inquiry[];
+}
+
+const Owner = createContext<OwnerData | null>(null);
 
 /** The salon being managed, exactly as saved, for the screens that edit it. Only use inside OwnerShell. */
 export function useSavedSalon() {
@@ -28,10 +36,7 @@ export function useSavedSalon() {
   return { viewer, salon: salons.find((s) => s.id === id) ?? salons[0] };
 }
 
-/**
- * The salon with its calendar and chats. Chats, and visits agreed in them, are still in the browser.
- * Only use inside OwnerShell or PracticeShell.
- */
+/** The salon with its calendar and inquiries. Only use inside OwnerShell or PracticeShell. */
 export function useOwnerSalon() {
   const db = useDb();
   const router = useRouter();
@@ -47,38 +52,27 @@ export function useOwnerSalon() {
       blocks: db.blocks.filter(mine),
       inquiries: db.inquiries.filter(mine),
       act: practiceActions(practice),
+      chat: practiceChat(practice),
     };
   }
   const id = db.session?.role === "owner" ? db.session.salonId : "";
   const salon = owner.salons.find((s) => s.id === id) ?? owner.salons[0];
   const mine = (x: { salonId: string }) => x.salonId === salon.id;
-  const diary = {
-    bookings: [...owner.diary.bookings, ...agreedHere(db.bookings)].filter(mine),
-    blocks: owner.diary.blocks.filter(mine),
-  };
   return {
     base: "/owner",
     salon,
-    ...diary,
-    inquiries: db.inquiries.filter((q) => mine(q) && isReal(q)),
-    act: liveActions(salon, diary, router.refresh),
+    bookings: owner.diary.bookings.filter(mine),
+    blocks: owner.diary.blocks.filter(mine),
+    inquiries: owner.inquiries.filter(mine),
+    act: liveActions(salon, router.refresh),
+    chat: liveChat(router.refresh),
   };
 }
 
-export const OwnerShell = ({
-  viewer,
-  salons,
-  diary,
-  children,
-}: {
-  viewer: Viewer;
-  salons: OwnerSalon[];
-  diary: Diary;
-  children: ReactNode;
-}) => (
-  <Owner value={{ viewer, salons, diary }}>
-    <WithViewer viewer={viewer}>
-      <Shell mine={viewer.salons}>{children}</Shell>
+export const OwnerShell = ({ children, ...data }: OwnerData & { children: ReactNode }) => (
+  <Owner value={data}>
+    <WithViewer viewer={data.viewer}>
+      <Shell mine={data.viewer.salons}>{children}</Shell>
     </WithViewer>
   </Owner>
 );

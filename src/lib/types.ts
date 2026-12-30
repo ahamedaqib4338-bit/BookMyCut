@@ -177,14 +177,18 @@ export interface Inquiry {
   customerName: string;
   gender: Gender;
   phone: string;
+  /** Missing if the salon is no longer live. */
+  salonPhone?: string;
   serviceName: string;
   staffName: string;
   price: number;
   duration: number;
   date: string;
   time: string;
+  /** Oldest first. Lists only load the latest one. */
   messages: Message[];
   declined: boolean;
+  /** The latest offer. Its booking is missing if it ran out before it was paid. */
   bookingId?: string;
   unreadBySalon: boolean;
   unreadByCustomer: boolean;
@@ -193,7 +197,7 @@ export interface Inquiry {
 
 export interface Booking {
   id: string;
-  /** The number people see. Missing on bookings still kept in the browser, where it is the id. */
+  /** The number people see. Missing in the sample data, where it is the id. */
   reference?: string;
   /** The customer's number, for the salon */
   phone?: string;
@@ -219,7 +223,7 @@ export interface Booking {
 }
 
 export type Session =
-  | { role: "customer"; customerId: string }
+  | { role: "customer"; customerId: string; unread: number }
   | { role: "owner"; salonId: string; salonName: string }
   | { role: "admin" }
   | null;

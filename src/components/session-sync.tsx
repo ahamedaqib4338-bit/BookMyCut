@@ -9,9 +9,8 @@ import { toast } from "./toast";
 import { PageSkeleton } from "./ui";
 
 /*
- * The login is real, but inquiries and chats still live in the browser. These copy the real account
- * into that store so every screen agrees on who is signed in. They go once chats are in the
- * database too (stage 4 in docs/supabase-plan.md).
+ * The practice page's sample data lives in a store in the browser. These copy the real account into it
+ * too, so the header and every screen agree on who is signed in without each asking the server.
  */
 
 export function SessionSync() {

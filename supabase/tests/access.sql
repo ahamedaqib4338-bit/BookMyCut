@@ -32,7 +32,59 @@ declare
     ['ann','beyond 60 days refused','select status from public.book_appointment($cut, null, $wed::date + 70, ''13:00'')','!just been taken'],
     ['ann','stylist who does not do it refused','select status from public.book_appointment($cut, $ishara, $wed, ''13:00'')','!just been taken'],
     ['ann','needs an inquiry first','select status from public.book_appointment($facial, null, $wed, ''14:00'')','!no longer available'],
-    ['postgres','add a visit agreed by inquiry','insert into public.bookings (customer_id, salon_id, staff_id, salon_name, customer_name, service_name, staff_name, duration, price, fee, date, start_time, status, type) select $ann, m.salon_id, m.id, s.name, ''ann'', ''Glow Facial'', m.name, 60, 5000, 50, $wed, ''14:00'', ''pending'', ''request'' from public.staff m join public.salons s on s.id = m.salon_id where s.slug = ''araliya'' order by m.position limit 1',''],
+    ['anon','cannot send an inquiry','select id from public.send_inquiry($facial, $therapist, $wed, ''14:00'', ''female'', ''Hello there'')','!permission denied'],
+    ['sus','suspended customer cannot send one','select id from public.send_inquiry($facial, $therapist, $wed, ''14:00'', ''female'', ''Hello there'')','!suspended'],
+    ['ann','needs a message','select id from public.send_inquiry($facial, $therapist, $wed, ''14:00'', ''female'', ''  '')','!short message'],
+    ['ann','needs an answer about gender','select id from public.send_inquiry($facial, $therapist, $wed, ''14:00'', null, ''Hello there'')','!female, male'],
+    ['ann','cannot ask someone who does not do it','select id from public.send_inquiry($facial, $dilini, $wed, ''14:00'', ''female'', ''Hello there'')','!no longer available'],
+    ['ann','cannot ask for a closed time','select id from public.send_inquiry($facial, $therapist, $wed, ''03:00'', ''female'', ''Hello there'')','!just been taken'],
+    ['ann','sends an inquiry','select concat_ws('' '', customer_name, gender, start_time) from public.send_inquiry($facial, $therapist, $wed, ''14:00'', ''female'', ''  Hello there  '')','ann female 14:00:00'],
+    ['ann','gender is remembered','select gender from public.profiles where id = auth.uid()','female'],
+    ['ann','cannot write an inquiry directly','insert into public.inquiries (salon_id) values (null)','!permission denied'],
+    ['ann','cannot write a message directly','insert into public.messages (inquiry_id, sender, text) values ($inq, ''salon'', ''Free for you'')','!permission denied'],
+    ['ann','cannot mark it accepted','update public.inquiries set price = 1','!permission denied'],
+    ['anon','no inquiries','select count(*) from public.inquiries','!permission denied'],
+    ['anon','no messages','select count(*) from public.messages','!permission denied'],
+    ['ben','cannot see someone else''s inquiry','select (select count(*) from public.inquiries) + (select count(*) from public.messages)','0'],
+    ['owner','cannot see another salon''s inquiry','select (select count(*) from public.inquiries) + (select count(*) from public.messages)','0'],
+    ['admin','not even an administrator reads chats','select (select count(*) from public.inquiries) + (select count(*) from public.messages)','0'],
+    ['spa','reads it, trimmed','select text from public.messages','Hello there'],
+    ['spa','sees it is new','select unread_by_salon::text from public.inquiries','true'],
+    ['ben','cannot write in someone else''s chat','select public.send_message($inq, ''Hi'')::text','!no longer here'],
+    ['owner','cannot write in another salon''s chat','select public.send_message($inq, ''Hi'')::text','!no longer here'],
+    ['ben','cannot mark someone else''s read','select public.mark_read($inq)::text',''],
+    ['spa','still new','select unread_by_salon::text from public.inquiries','true'],
+    ['spa','marks it read','select public.mark_read($inq)::text',''],
+    ['spa','replies','select public.send_message($inq, ''Yes, we can'')::text',''],
+    ['ann','reply came from the salon and is new','select (select sender from public.messages order by id desc limit 1) || '' '' || unread_by_customer || '' '' || unread_by_salon from public.inquiries','salon true false'],
+    ['ann','empty message refused','select public.send_message($inq, '' '')::text','!Write a message'],
+    ['ann','cannot accept her own inquiry','select public.accept_inquiry($inq, $wed, ''14:00'', 60, 100)::text','!no longer here'],
+    ['owner','cannot accept another salon''s inquiry','select public.accept_inquiry($inq, $wed, ''14:00'', 60, 5000)::text','!no longer here'],
+    ['spa','price floor on an offer','select public.accept_inquiry($inq, $wed, ''14:00'', 60, 5)::text','!LKR 100'],
+    ['spa','cannot offer a closed time','select public.accept_inquiry($inq, $wed, ''03:00'', 60, 5000)::text','!not free'],
+    ['spa','nothing to take back yet','select public.withdraw_offer($inq)::text','!already paid, or the offer'],
+    ['spa','accepts','select public.accept_inquiry($inq, $wed, ''14:00'', 60, 5000)::text',''],
+    ['spa','cannot accept twice','select public.accept_inquiry($inq, $wed, ''16:00'', 60, 5000)::text','!already accepted'],
+    ['spa','cannot say no after accepting','select public.decline_inquiry($inq)::text','!already answered'],
+    ['ann','sees the offer','select concat_ws('' '', status, type, price, fee) from public.bookings where id = $annspa','pending request 5000 50'],
+    ['ann','note says what was offered','select (text ~ '' said yes: Wed \d+ \w+, 2:00 PM, LKR 5,000$'')::text from public.messages order by id desc limit 1','true'],
+    ['anon','an offer holds its time','select jsonb_array_length(public.busy_times(''araliya''))','1'],
+    ['ben','cannot ask for a held time','select id from public.send_inquiry($facial, $therapist, $wed, ''14:30'', ''male'', ''Hello there'')','!just been taken'],
+    ['spa','cannot fill over an offer','select public.fill_time($therapist, $wed, ''14:00'')','!just taken'],
+    ['spa','cannot confirm without payment','select public.set_booking_status($annspa, ''confirmed'')::text','!can''t be changed'],
+    ['ben','cannot pay someone else''s offer','select public.pay_offer($annspa)::text','!ended or changed'],
+    ['postgres','a day passes','with x as (update public.bookings set created_at = now() - interval ''25 hours'' where id = $annspa returning 1) select count(*) from x','1'],
+    ['anon','the time is free again','select jsonb_array_length(public.busy_times(''araliya''))','0'],
+    ['ann','too late to pay','select public.pay_offer($annspa)::text','!ended or changed'],
+    ['spa','someone else can have the time','select length(public.fill_time($therapist, $wed, ''14:00'')::text)','36'],
+    ['ann','the offer ran out','select status from public.bookings where id = $annspa','rejected'],
+    ['spa','the old time is gone','select public.accept_inquiry($inq, $wed, ''14:00'', 60, 5000)::text','!not free'],
+    ['spa','frees it','with x as (delete from public.blocks returning 1) select count(*) from x','1'],
+    ['spa','offers again','select public.accept_inquiry($inq, $wed, ''14:00'', 60, 6000)::text',''],
+    ['ann','only the new offer is left','select string_agg(status || '' '' || price, '', '') from public.bookings where type = ''request''','pending 6000'],
+    ['spa','takes it back','select public.withdraw_offer($inq)::text',''],
+    ['ann','cannot pay a withdrawn offer','select public.pay_offer($annspa)::text','!ended or changed'],
+    ['spa','offers the final price','select public.accept_inquiry($inq, $wed, ''14:00'', 60, 5000)::text',''],
     ['sus','suspended customer refused','select status from public.book_appointment($cut, null, $wed, ''14:00'')','!suspended'],
     ['ann','cannot write a booking directly','insert into public.bookings (salon_id) values (null)','!permission denied'],
     ['ann','cannot change a price','update public.bookings set price = 1','!permission denied'],
@@ -103,11 +155,19 @@ declare
     ['owner','no walk-in while closed','select public.walk_in($ishara)','!closed now'],
     ['owner','opens again','with x as (delete from public.blocks returning 1) select count(*) from x','1'],
     ['ben','moves back','select public.reschedule_booking((select id from public.bookings where status = ''confirmed'' and staff_name = ''Dilini Fernando''), $wed, ''10:00'')','confirmed'],
-    ['spa','accepts a request','select public.set_booking_status($annspa, ''confirmed'')::text',''],
+    ['ann','pays','select public.pay_offer($annspa)::text',''],
+    ['ann','cannot pay twice','select public.pay_offer($annspa)::text','!ended or changed'],
+    ['spa','cannot take back a paid visit','select public.withdraw_offer($inq)::text','!already paid'],
+    ['spa','sees it was paid','select b.status || '' '' || q.unread_by_salon || '' '' || (select text from public.messages order by id desc limit 1) from public.inquiries q join public.bookings b on b.id = q.booking_id','confirmed true Paid LKR 5,050. The booking is confirmed.'],
+    ['ben','asks too','select staff_name <> '''' from public.send_inquiry($facial, $therapist, $wed, ''16:00'', ''private'', ''Hello there'')','true'],
+    ['spa','says no','select public.decline_inquiry((select id from public.inquiries where customer_name = ''ben''))::text',''],
+    ['ben','sees the answer','select declined || '' '' || (select sender from public.messages order by id desc limit 1) from public.inquiries','true note'],
     ['ann','cannot move a visit agreed by inquiry','select public.reschedule_booking($annspa, $wed, ''15:00'')','!no longer be changed'],
     ['ben','cannot move someone else''s','select public.reschedule_booking($annspa, $wed, ''16:00'')','!no longer be changed'],
     ['ann','cancels own','select public.set_booking_status($annspa, ''cancelled'')::text',''],
-    ['ann','cannot reopen it','select public.set_booking_status($annspa, ''pending'')::text','!can''t be changed'],
+    ['ann','cannot reopen it','select public.set_booking_status($annspa, ''confirmed'')::text','!can''t be changed'],
+    ['spa','can offer again after a cancellation','select public.accept_inquiry($inq, $wed, ''16:00'', 60, 5000)::text',''],
+    ['ann','the cancelled visit is kept','select string_agg(status::text, '' '' order by status) from public.bookings where type = ''request''','pending cancelled'],
     ['postgres','even the server cannot double book','insert into public.bookings (salon_id, staff_id, salon_name, customer_name, service_name, staff_name, duration, price, fee, date, start_time, status, type) values ($sandali, $dilini, ''a'', ''a'', ''a'', ''a'', 30, 1, 50, $wed, ''10:15'', ''confirmed'', ''instant'')','!no_double_booking'],
     ['postgres','add a past visit','insert into public.bookings (id, customer_id, salon_id, staff_id, salon_name, customer_name, service_name, staff_name, duration, price, fee, date, start_time, status, type) values (''c0000000-0000-4000-8000-000000000001'', $ann, $sandali, $dilini, ''a'', ''a'', ''a'', ''a'', 30, 1, 50, $wed::date - 14, ''10:00'', ''confirmed'', ''instant'')',''],
     ['ann','cannot cancel a past visit','select public.set_booking_status(''c0000000-0000-4000-8000-000000000001'', ''cancelled'')::text','!can''t be changed'],
@@ -181,6 +241,7 @@ declare
     ['postgres','upcoming visits were cancelled','select count(*) from public.bookings where customer_name = ''Deleted customer'' and status in (''pending'', ''confirmed'') and date > current_date','0'],
     ['postgres','past visit kept without the name','select concat_ws('' '', status, customer_name) from public.bookings where id = ''c0000000-0000-4000-8000-000000000001''','completed Deleted customer'],
     ['postgres','phone number removed too','select count(*) from public.bookings where customer_name = ''Deleted customer'' and customer_phone <> ''''','0'],
+    ['postgres','chats and unpaid offers are gone','select (select count(*) from public.inquiries where customer_name = ''ann'') + (select count(*) from public.messages m where not exists (select 1 from public.inquiries q where q.id = m.inquiry_id)) + (select count(*) from public.bookings where customer_name = ''Deleted customer'' and status = ''pending'')','0'],
     ['ben','other customers are untouched','select (count(*) > 0)::text from public.bookings where customer_name = ''ben''','true']
   ];
   sql text; ok boolean; token text := ''; oldtoken text := '';
@@ -204,7 +265,7 @@ begin
     sql := replace(sql, '$json', quote_literal(draft));
     sql := replace(sql, '$wed', quote_literal(d));
     sql := replace(sql, '$annfirst', quote_literal(coalesce((select b.id::text from public.bookings b where customer_id = (people->>'ann')::uuid and start_time = '10:00' and price = 4500), '00000000-0000-4000-8000-000000000000')));
-    sql := replace(sql, '$annspa', quote_literal(coalesce((select b.id::text from public.bookings b where customer_id = (people->>'ann')::uuid and salon_name like 'Araliya%'), '00000000-0000-4000-8000-000000000000')));
+    sql := replace(sql, '$annspa', quote_literal(coalesce((select b.id::text from public.bookings b where customer_id = (people->>'ann')::uuid and salon_name like 'Araliya%' order by b.created_at desc, b.status limit 1), '00000000-0000-4000-8000-000000000000')));
     sql := replace(sql, '$ann', quote_literal(people->>'ann'));
     sql := replace(sql, '$ben', quote_literal(people->>'ben'));
     sql := replace(sql, '$sandali', quote_literal((select s.id from public.salons s where slug = 'sandali')));
@@ -212,6 +273,8 @@ begin
     sql := replace(sql, '$new', quote_literal(coalesce((select s.id::text from public.salons s where slug = 'test-salon'), '')));
     sql := replace(sql, '$cut', quote_literal(coalesce((select s.id::text from public.services s where name = 'Signature Cut & Blow-dry'), '')));
     sql := replace(sql, '$facial', quote_literal((select s.id from public.services s where name = 'Glow Facial')));
+    sql := replace(sql, '$inq', quote_literal(coalesce((select q.id::text from public.inquiries q where customer_name = 'ann' limit 1), '00000000-0000-4000-8000-000000000000')));
+    sql := replace(sql, '$therapist', quote_literal((select l.staff_id from public.staff_services l join public.services s on s.id = l.service_id join public.staff m on m.id = l.staff_id where s.name = 'Glow Facial' and extract(dow from d)::int = any (m.days) order by m.position limit 1)));
     sql := replace(sql, '$dilini', quote_literal((select s.id from public.staff s where name = 'Dilini Fernando')));
     sql := replace(sql, '$ishara', quote_literal((select s.id from public.staff s where name = 'Ishara Gunaratne')));
     perform set_config('request.jwt.claims', case when who in ('anon', 'postgres') then '{}' else
