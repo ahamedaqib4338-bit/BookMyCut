@@ -7,11 +7,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CATEGORIES, CITIES } from "@/data/categories";
 import { SERVICE_TEMPLATES } from "@/data/service-templates";
 import { THEMES, themeStyle } from "@/data/themes";
-import { setEnquiryStatus } from "@/lib/actions";
 import { isInstant } from "@/lib/availability";
 import { formatDuration, lkr, todayKey } from "@/lib/format";
-import { CHECKS, salonProblems, slugify, type Problem, type SalonKey } from "@/lib/salon-rules";
-import { useDb } from "@/lib/store";
+import { CHECKS, hoursRow, salonProblems, slugify, type Problem, type SalonKey } from "@/lib/salon-rules";
 import { createClient, problem } from "@/lib/supabase/client";
 import type { Json } from "@/lib/supabase/types";
 import type { AdminSalon, CategoryId, Enquiry, Service, Staff, ThemeId } from "@/lib/types";
@@ -74,17 +72,15 @@ const toRow = ({ dbId, id, email, publicEmail, ...s }: AdminSalon) =>
     cover: s.cover,
     gallery: s.gallery,
     theme: s.theme,
-    // A closed day still needs times in the database.
-    hours: s.hours.map((h) => (h.closed ? { open: h.open || "09:00", close: h.close || "17:00", closed: true } : { ...h })),
+    hours: hoursRow(s.hours),
     services: s.services.map((x) => ({ ...x })),
     staff: s.staff.map((m) => ({ ...m })),
   }) satisfies Json;
 
 /** `all` is every salon, to catch a clashing web address, phone or registration while typing. */
-export function NewSalon({ enquiryId, all }: { enquiryId: string; all: SalonKey[] }) {
-  const enquiry = useDb().enquiries.find((e) => e.id === enquiryId);
-  return <SalonBuilder key={enquiryId} initial={blank(enquiry)} all={all} enquiry={enquiry} />;
-}
+export const NewSalon = ({ enquiry, all }: { enquiry?: Enquiry; all: SalonKey[] }) => (
+  <SalonBuilder key={enquiry?.id} initial={blank(enquiry)} all={all} enquiry={enquiry} />
+);
 
 export function EditSalon({ salon, all }: { salon?: AdminSalon; all: SalonKey[] }) {
   if (!salon)
@@ -151,7 +147,7 @@ function SalonBuilder({ initial, all, enquiry }: { initial: AdminSalon; all: Sal
     setBusy(true);
     setFormError("");
     const supabase = createClient();
-    const saved = await supabase.rpc("save_salon", { p_salon: toRow(salon) });
+    const saved = await supabase.rpc("save_salon", { p_salon: toRow(salon), p_enquiry: enquiry?.id });
     const failed = (text: string) => {
       setBusy(false);
       setFormError(text);
@@ -166,7 +162,6 @@ function SalonBuilder({ initial, all, enquiry }: { initial: AdminSalon; all: Sal
     }
     setSalon({ ...salon, dbId: saved.data });
     setDirty(false);
-    if (enquiry) setEnquiryStatus(enquiry.id, "accepted");
     if (publish) {
       const { error } = await supabase.rpc("set_salon_status", { p_salon: saved.data, p_status: "approved" });
       if (error) return failed(`Saved as a draft, but not published. ${problem(error)}`);

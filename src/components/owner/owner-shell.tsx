@@ -3,7 +3,9 @@
 import { CalendarDays, LayoutDashboard, List, MessageCircle, Scissors, Settings2, Store, Users } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
 import { viewAsSalon } from "@/lib/actions";
+import { withBrowserIds } from "@/lib/browser-salon";
 import { useDb } from "@/lib/store";
+import type { OwnerSalon } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
 import { DashboardShell } from "../dashboard-shell";
 import { WithViewer } from "../session-sync";
@@ -12,24 +14,49 @@ import { inputClass, StatusBadge } from "../ui";
 /** Set by the practice pages, which show a sample salon without a login. */
 export const Practice = createContext("");
 
-/** The signed-in owner's salon and its bookings. Only use inside OwnerShell or PracticeShell. */
+const Owner = createContext<{ viewer: Viewer; salons: OwnerSalon[] } | null>(null);
+
+/** The salon being managed, exactly as saved, for the screens that edit it. Only use inside OwnerShell. */
+export function useSavedSalon() {
+  const { session } = useDb();
+  const { viewer, salons } = useContext(Owner)!;
+  const id = session?.role === "owner" ? session.salonId : "";
+  return { viewer, salon: salons.find((s) => s.id === id) ?? salons[0] };
+}
+
+/**
+ * The salon with its bookings and chats, which are still in the browser, so its services and people carry the
+ * browser's ids. Only use inside OwnerShell or PracticeShell.
+ */
 export function useOwnerSalon() {
   const { salons, bookings, inquiries, session } = useDb();
   const practice = useContext(Practice);
+  const mine = useContext(Owner)?.salons ?? [];
   const id = practice || (session?.role === "owner" ? session.salonId : "");
+  const saved = mine.find((s) => s.id === id) ?? mine[0];
   return {
     /** Where this dashboard's pages start */
     base: practice ? "/barber" : "/owner",
-    salon: salons.find((s) => s.id === id) ?? salons[0],
+    salon: practice ? salons.find((s) => s.id === practice)! : withBrowserIds(saved, salons),
     bookings: bookings.filter((b) => b.salonId === id),
     inquiries: inquiries.filter((q) => q.salonId === id),
   };
 }
 
-export const OwnerShell = ({ viewer, children }: { viewer: Viewer; children: ReactNode }) => (
-  <WithViewer viewer={viewer}>
-    <Shell mine={viewer.salons}>{children}</Shell>
-  </WithViewer>
+export const OwnerShell = ({
+  viewer,
+  salons,
+  children,
+}: {
+  viewer: Viewer;
+  salons: OwnerSalon[];
+  children: ReactNode;
+}) => (
+  <Owner value={{ viewer, salons }}>
+    <WithViewer viewer={viewer}>
+      <Shell mine={viewer.salons}>{children}</Shell>
+    </WithViewer>
+  </Owner>
 );
 
 function Shell({ mine, children }: { mine: Viewer["salons"]; children: ReactNode }) {
@@ -54,7 +81,7 @@ function Shell({ mine, children }: { mine: Viewer["salons"]; children: ReactNode
               Managing
               <select
                 value={salon.id}
-                onChange={(e) => viewAsSalon(e.target.value)}
+                onChange={(e) => viewAsSalon(e.target.value, mine.find((s) => s.slug === e.target.value)!.name)}
                 className={`${inputClass} mt-1.5 font-medium`}
               >
                 {mine.map((s) => (

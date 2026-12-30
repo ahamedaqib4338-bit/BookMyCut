@@ -19,7 +19,7 @@ const LINKS = [
 
 export function SiteHeader() {
   const path = usePathname();
-  const { session, salons, inquiries } = useDb();
+  const { session, inquiries } = useDb();
   const customer = useCurrentCustomer();
   const unread = inquiries.filter((q) => q.customerId === customer?.id && q.unreadByCustomer).length;
   // Tied to the path, so any navigation closes the menu.
@@ -29,7 +29,7 @@ export function SiteHeader() {
 
   const name =
     session?.role === "owner"
-      ? (salons.find((s) => s.id === session.salonId)?.name ?? "Salon")
+      ? (session.salonName ?? "Salon")
       : session?.role === "admin"
         ? "Admin"
         : customer?.name;

@@ -116,6 +116,12 @@ export interface AdminSalon extends Salon {
 /** What anyone may see of a salon. The owner's name and the verification details stay with administrators. */
 export type PublicSalon = Omit<Salon, "ownerName" | "registrationNo" | "checks" | "registeredOn">;
 
+/** A salon as its owner manages it. */
+export interface OwnerSalon extends PublicSalon {
+  /** The database's permanent id. */
+  dbId: string;
+}
+
 /** Enough of a salon for cards, search and filters. */
 export type SalonListing = Pick<
   Salon,
@@ -210,7 +216,7 @@ export interface Booking {
 
 export type Session =
   | { role: "customer"; customerId: string }
-  | { role: "owner"; salonId: string }
+  | { role: "owner"; salonId: string; salonName: string }
   | { role: "admin" }
   | null;
 
@@ -223,6 +229,5 @@ export interface Database {
   bookings: Booking[];
   blocks: Block[];
   inquiries: Inquiry[];
-  enquiries: Enquiry[];
   session: Session;
 }

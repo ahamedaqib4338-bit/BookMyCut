@@ -3,13 +3,15 @@
 import { CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { CITIES } from "@/data/categories";
-import { sendEnquiry } from "@/lib/actions";
 import { isEmail, isPhone } from "@/lib/format";
-import { Button, Field, inputClass, type Errors } from "./ui";
+import { createClient, problem } from "@/lib/supabase/client";
+import { Button, Field, FormError, inputClass, type Errors } from "./ui";
 
 export function EnquiryForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
   if (sent)
     return (
       <div role="status">
@@ -22,7 +24,7 @@ export function EnquiryForm() {
     <form
       noValidate
       className="grid gap-5 sm:grid-cols-2"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(
           [...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v).trim()]),
@@ -36,21 +38,27 @@ export function EnquiryForm() {
         };
         setErrors(next);
         if (Object.values(next).some(Boolean)) return;
-        sendEnquiry(f);
+        setBusy(true);
+        const { salonName, contactName, ...rest } = f;
+        const { error } = await createClient()
+          .from("enquiries")
+          .insert({ ...rest, salon_name: salonName, contact_name: contactName });
+        setBusy(false);
+        if (error) return setFailed(problem(error));
         setSent(true);
       }}
     >
       <Field label="Salon name" error={errors.salonName}>
-        <input name="salonName" className={inputClass} />
+        <input name="salonName" maxLength={100} className={inputClass} />
       </Field>
       <Field label="Your name" error={errors.contactName}>
-        <input name="contactName" autoComplete="name" className={inputClass} />
+        <input name="contactName" maxLength={100} autoComplete="name" className={inputClass} />
       </Field>
       <Field label="Phone" error={errors.phone}>
         <input name="phone" type="tel" autoComplete="tel" placeholder="077 123 4567" className={inputClass} />
       </Field>
       <Field label="Email" error={errors.email}>
-        <input name="email" type="email" autoComplete="email" className={inputClass} />
+        <input name="email" type="email" maxLength={200} autoComplete="email" className={inputClass} />
       </Field>
       <Field label="City" className="sm:col-span-2">
         <select name="city" className={inputClass}>
@@ -60,10 +68,21 @@ export function EnquiryForm() {
         </select>
       </Field>
       <Field label="About your salon" error={errors.message} className="sm:col-span-2">
-        <textarea name="message" rows={3} placeholder="Services, team size, how you take bookings today" className={inputClass} />
+        <textarea
+          name="message"
+          rows={3}
+          maxLength={2000}
+          placeholder="Services, team size, how you take bookings today"
+          className={inputClass}
+        />
       </Field>
-      <Button type="submit" size="lg" className="sm:col-span-2 sm:justify-self-start">
-        Ask to join
+      {failed && (
+        <div className="sm:col-span-2">
+          <FormError>{failed}</FormError>
+        </div>
+      )}
+      <Button type="submit" size="lg" disabled={busy} className="sm:col-span-2 sm:justify-self-start">
+        {busy ? "Sending…" : "Ask to join"}
       </Button>
     </form>
   );

@@ -6,15 +6,11 @@ import type {
   BookingStatus,
   Customer,
   Database,
-  Enquiry,
   Gender,
   Inquiry,
   Message,
   PublicSalon,
-  Salon,
-  Service,
   Session,
-  Staff,
 } from "./types";
 import {
   busyTimes,
@@ -51,13 +47,14 @@ export function applyViewer(viewer: Viewer | null) {
       return { ...db, customers: upsert(db.customers, customer), session: { role, customerId: id } };
     }
     const current = db.session?.role === "owner" ? db.session.salonId : "";
-    const session: Session =
-      role === "admin" ? { role } : { role, salonId: salons.some((s) => s.slug === current) ? current : salons[0].slug };
+    const salon = salons.find((s) => s.slug === current) ?? salons[0];
+    const session: Session = role === "admin" ? { role } : { role, salonId: salon.slug, salonName: salon.name };
     return { ...db, session };
   });
 }
 
-export const viewAsSalon = (salonId: string) => setDb((db) => ({ ...db, session: { role: "owner", salonId } }));
+export const viewAsSalon = (salonId: string, salonName: string) =>
+  setDb((db) => ({ ...db, session: { role: "owner", salonId, salonName } }));
 
 const emailTaken = (email: string, exceptId?: string) => {
   const e = email.trim().toLowerCase();
@@ -269,11 +266,10 @@ export interface Offer {
 }
 
 /** The salon says yes. The time is held in the calendar until the customer pays. */
-export function acceptInquiry(id: string, { date, time, duration, price }: Offer): Result {
+export function acceptInquiry(salon: PublicSalon, id: string, { date, time, duration, price }: Offer): Result {
   const db = getDb();
   const q = db.inquiries.find((x) => x.id === id);
-  const salon = db.salons.find((s) => s.id === q?.salonId);
-  if (!q || !salon) return fail("This inquiry is no longer here.");
+  if (!q) return fail("This inquiry is no longer here.");
   const { state } = inquiryState(q, db.bookings);
   if (state === "offered" || state === "booked") return fail("You already accepted this.");
   if (!Number.isInteger(price) || price < 100 || price > 1000000) return fail("Enter a price of LKR 100 or more.");
@@ -457,52 +453,8 @@ export function closeFor(salonId: string, staffIds: string[], date: string, minu
 export const reopen = (block: Block) =>
   setDb((d) => ({ ...d, blocks: d.blocks.filter((b) => b.id !== block.id && (!block.group || b.group !== block.group)) }));
 
-/* ---------- Salons ---------- */
-
-export const sendEnquiry = (input: Omit<Enquiry, "id" | "createdOn" | "status">) =>
-  setDb((db) => ({
-    ...db,
-    enquiries: [{ ...input, id: newId("e"), createdOn: todayKey(), status: "new" }, ...db.enquiries],
-  }));
-
-export const setEnquiryStatus = (id: string, status: Enquiry["status"]) =>
-  setDb((db) => ({ ...db, enquiries: db.enquiries.map((e) => (e.id === id ? { ...e, status } : e)) }));
-
-export function updateSalon(id: string, patch: Partial<Salon>): Result {
-  if (patch.email && emailTaken(patch.email, id)) return fail("That email is already in use.");
-  setDb((db) => ({ ...db, salons: db.salons.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
-  return { ok: true, value: undefined };
-}
-
-const editSalon = (id: string, fn: (s: Salon) => Salon) =>
-  setDb((db) => ({ ...db, salons: db.salons.map((s) => (s.id === id ? fn(s) : s)) }));
-
 const upsert = <T extends { id: string }>(items: T[], item: T) =>
   items.some((i) => i.id === item.id) ? items.map((i) => (i.id === item.id ? item : i)) : [...items, item];
-
-/** `staffIds` are the people who perform the service. */
-export const saveService = (salonId: string, service: Service, staffIds: string[]) =>
-  editSalon(salonId, (s) => ({
-    ...s,
-    services: upsert(s.services, service),
-    staff: s.staff.map((m) => {
-      const others = m.serviceIds.filter((x) => x !== service.id);
-      return { ...m, serviceIds: staffIds.includes(m.id) ? [...others, service.id] : others };
-    }),
-  }));
-
-export const deleteService = (salonId: string, serviceId: string) =>
-  editSalon(salonId, (s) => ({
-    ...s,
-    services: s.services.filter((x) => x.id !== serviceId),
-    staff: s.staff.map((m) => ({ ...m, serviceIds: m.serviceIds.filter((x) => x !== serviceId) })),
-  }));
-
-export const saveStaff = (salonId: string, member: Staff) =>
-  editSalon(salonId, (s) => ({ ...s, staff: upsert(s.staff, member) }));
-
-export const deleteStaff = (salonId: string, staffId: string) =>
-  editSalon(salonId, (s) => ({ ...s, staff: s.staff.filter((m) => m.id !== staffId) }));
 
 /* ---------- Derived figures ---------- */
 

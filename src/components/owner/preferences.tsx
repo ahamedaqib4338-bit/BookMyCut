@@ -1,9 +1,11 @@
 "use client";
 
-import { updateSalon } from "@/lib/actions";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { PageTitle } from "../dashboard-shell";
 import { toast } from "../toast";
-import { useOwnerSalon } from "./owner-shell";
+import { useSave } from "../use-save";
+import { useSavedSalon } from "./owner-shell";
 
 /** Worked example at 10:10, when the 10:00 slot is running. */
 const CHOICES = [
@@ -14,11 +16,21 @@ const CHOICES = [
 ];
 
 export function OwnerPreferences() {
-  const { salon } = useOwnerSalon();
+  const { salon } = useSavedSalon();
+  const { busy, save } = useSave();
+  const [chosen, setChosen] = useState(salon.leadSlots);
+  const choose = async (slots: number) => {
+    setChosen(slots);
+    const request = createClient().from("salons").update({ lead_slots: slots }).eq("id", salon.dbId);
+    const error = await save(request, "Saved");
+    if (!error) return;
+    setChosen(chosen);
+    toast(error, "error");
+  };
   return (
     <>
       <PageTitle title="Settings" />
-      <fieldset className="max-w-2xl">
+      <fieldset disabled={busy} className="max-w-2xl">
         <legend className="font-display text-2xl">Time for walk-in customers</legend>
         <p className="mb-5 mt-1 text-muted">Online customers can&apos;t book these times. You can still fill them yourself.</p>
         <div className="space-y-3">
@@ -30,11 +42,8 @@ export function OwnerPreferences() {
               <input
                 type="radio"
                 name="lead"
-                checked={salon.leadSlots === slots}
-                onChange={() => {
-                  updateSalon(salon.id, { leadSlots: slots });
-                  toast("Saved");
-                }}
+                checked={chosen === slots}
+                onChange={() => choose(slots)}
                 className="size-5 accent-rose"
               />
               <span>

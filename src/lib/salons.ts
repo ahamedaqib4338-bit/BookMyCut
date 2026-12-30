@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createClient } from "./supabase/server";
-import type { AdminSalon, PublicSalon, SalonListing } from "./types";
+import type { AdminSalon, OwnerSalon, PublicSalon, SalonListing } from "./types";
 
 /*
  * Salons as the public pages need them, read from the database. Its access rules decide what comes
@@ -9,7 +9,7 @@ import type { AdminSalon, PublicSalon, SalonListing } from "./types";
  */
 
 const CARD = "slug, name, city, area, cover, rating, review_count, featured, status";
-const FULL = `${CARD}, tagline, description, address, phone, email, gallery, theme,
+const FULL = `${CARD}, tagline, description, address, phone, email, gallery, theme, lead_slots,
   salon_hours(weekday, opens, closes, closed),
   services(id, name, description, category, price, duration, instant),
   staff(id, name, title, days, starts, ends, staff_services(service_id)),
@@ -46,17 +46,14 @@ const fullSalons = (supabase: Awaited<ReturnType<typeof createClient>>) =>
     .limit(20, { referencedTable: "reviews" });
 type Row = NonNullable<Awaited<ReturnType<typeof fullSalons>>["data"]>[number];
 
-/** Until salons can store their own, as in stage 4 of docs/supabase-plan.md. */
-const LEAD_SLOTS = 2;
-
 const hhmm = (t: string) => t.slice(0, 5); // the database adds seconds
 
-function toSalon({ slug, review_count, salon_hours, services, staff, ...s }: Row): PublicSalon {
+function toSalon({ slug, review_count, lead_slots, salon_hours, services, staff, ...s }: Row): PublicSalon {
   return {
     ...s,
     id: slug,
     reviewCount: review_count,
-    leadSlots: LEAD_SLOTS,
+    leadSlots: lead_slots,
     services: services.map(toService),
     hours: Array.from({ length: 7 }, (_, day) => {
       const h = salon_hours.find((x) => x.weekday === day);
@@ -85,6 +82,20 @@ export async function getLiveSalons(): Promise<PublicSalon[]> {
   const { data, error } = await fullSalons(await createClient()).eq("status", "approved");
   if (error) throw new Error(`Could not load the salons: ${error.message}`);
   return data.map(toSalon);
+}
+
+/** The salons this owner manages, live or not. */
+export async function getOwnerSalons(slugs: string[]): Promise<OwnerSalon[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("salons")
+    .select(`uuid:id, ${FULL}`)
+    .in("slug", slugs)
+    .order("position", { referencedTable: "services" })
+    .order("position", { referencedTable: "staff" })
+    .limit(20, { referencedTable: "reviews" });
+  if (error) throw new Error(`Could not load your salon: ${error.message}`);
+  return data.map(({ uuid, ...row }) => ({ ...toSalon(row), dbId: uuid }));
 }
 
 /** Every salon with its verification details, newest first. Only administrators get those details back. */

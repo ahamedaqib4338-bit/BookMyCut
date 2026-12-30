@@ -7,10 +7,11 @@ import { DashboardOverviewSection } from "../overview-section";
 import { PageTitle, Stats } from "../dashboard-shell";
 import { InquiryList } from "../inquiry-chat";
 import { ButtonLink, EmptyState, StatusBadge } from "../ui";
-import { useOwnerSalon } from "./owner-shell";
+import { useOwnerSalon, useSavedSalon } from "./owner-shell";
 
 export function OwnerOverview() {
   const { salon, bookings: all, inquiries } = useOwnerSalon();
+  const { viewer } = useSavedSalon();
   // An offer nobody has paid for isn't a booking yet.
   const bookings = all.filter((b) => b.status !== "pending");
   const today = todayKey();
@@ -23,7 +24,7 @@ export function OwnerOverview() {
   return (
     <>
       <PageTitle
-        title={`Hello, ${salon.ownerName.split(" ")[0]}`}
+        title={`Hello, ${viewer.name.split(" ")[0]}`}
         action={
           salon.status === "approved" && (
             <ButtonLink href={`/s/${salon.id}`} variant="secondary" size="sm">

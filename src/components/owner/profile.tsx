@@ -2,16 +2,20 @@
 
 import { Lock } from "lucide-react";
 import { useState } from "react";
-import { updateSalon } from "@/lib/actions";
 import { DAY_NAMES, isPhone } from "@/lib/format";
+import { hoursRow } from "@/lib/salon-rules";
+import { createClient } from "@/lib/supabase/client";
 import { PageTitle } from "../dashboard-shell";
 import { HoursEditor, ImageFields } from "../salon-fields";
 import { toast } from "../toast";
 import { Button, Field, FormError, inputClass, type Errors } from "../ui";
-import { useOwnerSalon } from "./owner-shell";
+import { useSave } from "../use-save";
+import { useSavedSalon } from "./owner-shell";
 
 export function OwnerProfile() {
-  const { salon } = useOwnerSalon();
+  const { salon, viewer } = useSavedSalon();
+  const { busy, save } = useSave();
+  const [failed, setFailed] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [hours, setHours] = useState(salon.hours);
   const [cover, setCover] = useState(salon.cover);
@@ -23,7 +27,7 @@ export function OwnerProfile() {
       <form
         noValidate
         className="space-y-6"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const f = Object.fromEntries(
             [...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v).trim()]),
@@ -36,8 +40,15 @@ export function OwnerProfile() {
           };
           setErrors(next);
           if (Object.values(next).some(Boolean)) return toast("Check the highlighted fields", "error");
-          updateSalon(salon.id, { ...f, hours, cover, gallery });
-          toast("Salon profile saved");
+          setFailed(
+            await save(
+              createClient().rpc("save_salon_profile", {
+                p_salon: salon.dbId,
+                p_profile: { ...f, hours: hoursRow(hours), cover, gallery },
+              }),
+              "Salon profile saved",
+            ),
+          );
         }}
       >
         <section className="card p-6 shadow-card sm:p-8">
@@ -52,7 +63,7 @@ export function OwnerProfile() {
               ["Salon name", salon.name],
               ["Location", `${salon.area}, ${salon.city}`],
               ["Address", salon.address],
-              ["Login email", salon.email],
+              ["Login email", viewer.email],
             ].map(([k, v]) => (
               <div key={k}>
                 <dt className="text-muted">{k}</dt>
@@ -65,13 +76,19 @@ export function OwnerProfile() {
           <h2 className="font-display text-2xl">About your salon</h2>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Field label="Tagline">
-              <input name="tagline" defaultValue={salon.tagline} className={inputClass} />
+              <input name="tagline" maxLength={160} defaultValue={salon.tagline} className={inputClass} />
             </Field>
             <Field label="Phone" error={errors.phone}>
               <input name="phone" type="tel" defaultValue={salon.phone} className={inputClass} />
             </Field>
             <Field label="Description" error={errors.description} className="sm:col-span-2">
-              <textarea name="description" rows={4} defaultValue={salon.description} className={inputClass} />
+              <textarea
+                name="description"
+                rows={4}
+                maxLength={2000}
+                defaultValue={salon.description}
+                className={inputClass}
+              />
             </Field>
           </div>
         </section>
@@ -84,8 +101,9 @@ export function OwnerProfile() {
           <h2 className="mb-5 font-display text-2xl">Images</h2>
           <ImageFields cover={cover} gallery={gallery} onCover={setCover} onGallery={setGallery} />
         </section>
-        <Button type="submit" size="lg">
-          Save profile
+        <FormError>{failed}</FormError>
+        <Button type="submit" size="lg" disabled={busy}>
+          {busy ? "Saving…" : "Save profile"}
         </Button>
       </form>
     </>

@@ -420,6 +420,7 @@ export type Database = {
           featured: boolean
           gallery: string[]
           id: string
+          lead_slots: number
           name: string
           phone: string
           published_at: string | null
@@ -443,6 +444,7 @@ export type Database = {
           featured?: boolean
           gallery?: string[]
           id?: string
+          lead_slots?: number
           name: string
           phone?: string
           published_at?: string | null
@@ -465,6 +467,7 @@ export type Database = {
           featured?: boolean
           gallery?: string[]
           id?: string
+          lead_slots?: number
           name?: string
           phone?: string
           published_at?: string | null
@@ -666,6 +669,18 @@ export type Database = {
       }
       save_salon: {
         Args: { p_enquiry?: string; p_salon: Json }
+        Returns: string
+      }
+      save_salon_profile: {
+        Args: { p_profile: Json; p_salon: string }
+        Returns: undefined
+      }
+      save_service: {
+        Args: { p_salon: string; p_service: Json; p_staff: string[] }
+        Returns: string
+      }
+      save_staff: {
+        Args: { p_member: Json; p_salon: string; p_services: string[] }
         Returns: string
       }
       set_booking_status: {

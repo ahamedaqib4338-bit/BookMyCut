@@ -19,6 +19,7 @@ import { formatDate, formatDuration, formatTime, lkr } from "@/lib/format";
 import { useDb } from "@/lib/store";
 import type { Booking, Gender, Inquiry } from "@/lib/types";
 import { Payment } from "./booking/payment";
+import { useOwnerSalon } from "./owner/owner-shell";
 import { SlotPicker, type SlotValue } from "./slot-picker";
 import { toast } from "./toast";
 import { Avatar, Button, ConfirmDialog, EmptyState, Field, FormError, inputClass, Modal } from "./ui";
@@ -325,7 +326,7 @@ function SalonStep({ inquiry: q, state, booking }: StepProps) {
 
 function AcceptForm({ inquiry: q, onClose }: { inquiry: Inquiry; onClose: () => void }) {
   const db = useDb();
-  const salon = db.salons.find((s) => s.id === q.salonId)!;
+  const { salon } = useOwnerSalon();
   const [price, setPrice] = useState(String(q.price));
   const [duration, setDuration] = useState(q.duration);
   const [slot, setSlot] = useState<SlotValue>({ date: q.date, time: q.time });
@@ -342,7 +343,7 @@ function AcceptForm({ inquiry: q, onClose }: { inquiry: Inquiry; onClose: () => 
         className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          const result = acceptInquiry(q.id, { ...slot, duration, price: Number(price) });
+          const result = acceptInquiry(salon, q.id, { ...slot, duration, price: Number(price) });
           if (!result.ok) return setError(result.error);
           toast(`Sent to ${q.customerName.split(" ")[0]}. Waiting for payment.`);
           onClose();

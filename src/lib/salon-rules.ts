@@ -1,4 +1,4 @@
-import type { AdminSalon, SalonChecks } from "./types";
+import type { AdminSalon, DayHours, SalonChecks } from "./types";
 import { DAY_NAMES, isEmail, isPhone, toMinutes } from "./format";
 
 export const CHECKS: { key: keyof SalonChecks; label: string; detail: string }[] = [
@@ -85,3 +85,7 @@ export function salonProblems(s: AdminSalon, all: SalonKey[]): Problem[] {
     );
   return out;
 }
+
+/** Hours as the database takes them: a closed day still needs times. */
+export const hoursRow = (hours: DayHours[]) =>
+  hours.map((h) => (h.closed ? { open: h.open || "09:00", close: h.close || "17:00", closed: true } : { ...h }));
