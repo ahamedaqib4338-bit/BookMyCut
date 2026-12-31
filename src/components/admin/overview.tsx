@@ -1,18 +1,29 @@
 "use client";
 
-import { Inbox, Plus } from "lucide-react";
+import { CalendarSearch, Inbox, Plus } from "lucide-react";
 import { isEarning } from "@/lib/actions";
 import { lkr, PLATFORM_FEE } from "@/lib/format";
 import { salonProblems } from "@/lib/salon-rules";
-import { useDb } from "@/lib/store";
+import type { AdminSalon, Booking, Enquiry } from "@/lib/types";
 import { PageTitle, Stats } from "../dashboard-shell";
 import { DashboardOverviewSection } from "../overview-section";
 import { ButtonLink, EmptyState } from "../ui";
-import { BookingTable, newestFirst } from "./bookings";
+import { BookingTable } from "./bookings";
 import { EnquiryList } from "./enquiries";
 
-export function AdminOverview() {
-  const { salons, customers, bookings, enquiries } = useDb();
+export function AdminOverview({
+  salons,
+  enquiries,
+  bookings,
+  customers,
+}: {
+  salons: AdminSalon[];
+  enquiries: Enquiry[];
+  /** Newest first */
+  bookings: Booking[];
+  /** How many, or "1000+" when there are too many to count at once */
+  customers: string;
+}) {
   const waiting = enquiries.filter((e) => e.status === "new");
   const drafts = salons.filter((s) => s.status === "draft");
   const earning = bookings.filter(isEarning);
@@ -33,7 +44,7 @@ export function AdminOverview() {
             value: salons.length,
             note: `${salons.filter((s) => s.status === "approved").length} live`,
           },
-          { label: "Customers", value: customers.length },
+          { label: "Customers", value: customers },
           { label: "Appointments", value: bookings.length },
           {
             label: "Platform revenue",
@@ -56,10 +67,7 @@ export function AdminOverview() {
           <DashboardOverviewSection title="Unfinished websites" href="/admin/salons">
             <ul className="card divide-y divide-line">
               {drafts.map((s) => {
-                const left = salonProblems(
-                  s,
-                  salons.filter((o) => o.id !== s.id),
-                ).length;
+                const left = salonProblems(s, salons).length;
                 return (
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-5">
                     <div>
@@ -83,7 +91,13 @@ export function AdminOverview() {
           </DashboardOverviewSection>
         )}
         <DashboardOverviewSection title="Recent bookings" href="/admin/bookings">
-          <BookingTable rows={newestFirst(bookings).slice(0, 8)} />
+          {bookings.length ? (
+            <BookingTable rows={bookings.slice(0, 8)} />
+          ) : (
+            <EmptyState icon={CalendarSearch} title="No bookings yet">
+              They will appear here when customers book.
+            </EmptyState>
+          )}
         </DashboardOverviewSection>
       </div>
     </>

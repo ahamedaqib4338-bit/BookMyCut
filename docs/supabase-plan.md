@@ -37,8 +37,8 @@ Differences from the demo:
 
 Row Level Security is on for every table. On top of that:
 
-1. **No double bookings.** The database refuses two active appointments that overlap for the same staff member, even if two people press Pay at the same moment.
-2. **The browser never sets the price.** Booking goes through one database function that looks up the price, adds the LKR 50 fee, checks hours and shifts, and picks the status.
+1. **No double bookings.** The database refuses two active appointments that overlap for the same staff member, even if two people press Pay at the same moment. Phone bookings, walk-ins and closed time count too: everything that takes time locks that salon's calendar first.
+2. **The browser never sets the price.** Booking goes through one database function that looks up the price, adds the LKR 50 fee, checks hours, shifts and the time kept for walk-ins, and picks the status.
 3. **Free times reveal nothing private.** Visitors get the busy times only, never who booked.
 4. **Only admins create and publish.** Publishing fails unless all three checks are ticked and the salon has services and staff.
 5. **Owners can't change verified details.** Name, address and login email are blocked in the database as well as in the form.
@@ -48,7 +48,7 @@ Row Level Security is on for every table. On top of that:
 
 | Who | How they get in |
 | --- | --- |
-| Customer | Signs up with email and password, and confirms the email |
+| Customer | Signs up with email and password. No email confirmation for now; a code sent to their mobile comes later |
 | Salon owner | Opens a private link that an admin creates once the salon is published, and chooses their own password |
 | Admin | Added by hand in Supabase, with an authenticator app code required at every login |
 
@@ -58,13 +58,17 @@ Customers can delete their own account after entering their password again. Upco
 
 Owner links are copied and sent by the admin, for example over WhatsApp. Each works once, for 7 days, and only with the verified owner's email address. The database keeps a hash of the link, so it can't be read back. A salon has one owner login: when a new owner joins, the previous one loses access.
 
-Until stages 3 and 4, the login is real but the salons and bookings on screen still come from the browser. `src/components/session-sync.tsx` joins the two and is removed at the end.
+Everything except the practice page at `/barber` uses the database. `src/components/session-sync.tsx` also copies the login into the browser's data, so the header and dashboards agree on who is signed in.
+
+An accepted inquiry becomes a pending booking that holds its time for 24 hours. When it runs out, the next person to take time at that salon frees it, and until then it already counts as free. Only paying confirms it: the salon can't. Chats can be read by that customer and that salon only, not by administrators. An open chat looks for new messages every 5 seconds.
 
 ## Photos
 
 - One storage area for salon photos, with a folder per salon.
 - Everyone can view. Only that salon's owner and admins can add or remove.
-- JPG, PNG or WebP up to 5 MB, shrunk in the browser before upload so pages stay fast on slow connections.
+- JPG, PNG or WebP up to 25 MB. The browser shrinks each into two JPGs, 1600 and 640 pixels wide, before upload, so pages stay fast on slow connections. This also removes the location a phone hides in its photos.
+- A photo is deleted when a save takes it off the page. Uploads that were never saved are cleared by a later save, once they are a day old.
+- At most 30 photos per salon in storage, 9 of them on the page.
 
 ## Stages
 
@@ -72,19 +76,18 @@ Each stage is tested before the next one starts.
 
 1. **Database.** Create the project, tables, rules and sample data. Test each rule as a visitor, customer, owner and admin, including attempts to break them.
 2. **Logins.** Sign up, log in, password reset, owner invitations, admin codes, protected dashboards.
-3. **Salons.** Public pages, website builder, enquiries, owner editing and photo uploads.
-4. **Bookings.** Live availability, booking, accept, decline, reschedule and cancel, plus the dashboard figures.
+3. **Salons.** Public pages (done), website builder (done), enquiries (done), owner editing (done) and photo uploads (done).
+4. **Bookings.** Live availability, booking, reschedule, cancel, the salon's calendar, inquiries, chat and the dashboard figures (done). Still needed:
+   - A login for each barber that opens only their own calendar, and alerts for new bookings.
 5. **Go online.** Merge to `main`, host it, connect the domain and email, and remove the sample salons.
-
-This touches most of the app: 28 files use the browser storage today, and they need to load from and save to the server instead.
 
 ## Needed before real salons use it
 
-- **A domain and an email service.** Until then Supabase only emails members of your own Supabase team, so customers and owners can't confirm their address and finish signing up.
+- **A domain and an email service.** Until then Supabase only emails members of your own Supabase team, so nobody else can reset a forgotten password.
 - **A paid Supabase plan.** Free projects can be paused after about a week of low activity, and their backups can't be downloaded.
 - **A decision on payment.** Payment stays simulated in these stages. Real bookings need PayHere or similar, or pay-at-salon with another way to collect the LKR 50.
 - **A privacy policy and terms**, because real names and phone numbers will be stored.
 
 ## Later
 
-Online payment, SMS reminders, owners filling in their own form for you to verify, customer complaints, and NestJS if it is ever needed.
+Mobile number verification by SMS code, online payment, SMS reminders, owners filling in their own form for you to verify, customer complaints, and NestJS if it is ever needed.

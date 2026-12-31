@@ -10,7 +10,7 @@ import { IMG } from "@/data/images";
 const STEPS = [
   { icon: Search, title: "Discover your preferred salon", text: "Filter by city and service, then compare prices, ratings and photos." },
   { icon: Scissors, title: "Select a service and time", text: "Pick a treatment, choose your stylist and see the slots that are really open." },
-  { icon: CalendarCheck, title: "Confirm your booking", text: "Book instantly or send a request, and follow its status from your account." },
+  { icon: CalendarCheck, title: "Book or ask", text: "Haircuts are booked at once. For colour, bridal and other services, send an inquiry and chat with the stylist first." },
 ];
 
 const REASONS = [

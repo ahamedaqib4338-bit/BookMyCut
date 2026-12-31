@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { MapPin, Zap } from "lucide-react";
+import { isInstant } from "@/lib/availability";
 import { lkr } from "@/lib/format";
-import type { Salon } from "@/lib/types";
+import type { SalonListing } from "@/lib/types";
 import { Photo } from "./photo";
 import { ButtonLink, Rating } from "./ui";
 
-export const startingPrice = (s: Salon) => (s.services.length ? Math.min(...s.services.map((x) => x.price)) : null);
+export const startingPrice = (s: { services: { price: number }[] }) =>
+  (s.services.length ? Math.min(...s.services.map((x) => x.price)) : null);
 
-export function SalonCard({ salon }: { salon: Salon }) {
+export function SalonCard({ salon }: { salon: SalonListing }) {
   const from = startingPrice(salon);
   const shown = salon.services.slice(0, 3);
   const href = `/salons/${salon.id}`;
@@ -20,9 +22,9 @@ export function SalonCard({ salon }: { salon: Salon }) {
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
           className="transition-transform duration-700 group-hover:scale-105"
         />
-        {salon.bookingMode === "auto" && (
+        {salon.services.some(isInstant) && (
           <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium">
-            <Zap className="size-3 fill-rose text-rose" /> Instant booking
+            <Zap className="size-3 fill-rose text-rose" /> Book haircuts now
           </span>
         )}
       </Link>

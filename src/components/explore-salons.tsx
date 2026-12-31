@@ -4,7 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, SearchX } from "lucide-react";
 import { CATEGORIES, categoryName, CITIES } from "@/data/categories";
-import { useDb } from "@/lib/store";
+import type { SalonListing } from "@/lib/types";
 import { SalonCard, startingPrice } from "./salon-card";
 import { Button, EmptyState, inputClass } from "./ui";
 
@@ -14,11 +14,10 @@ const SORTS = {
   price: "Lowest price",
 };
 
-export function ExploreSalons() {
+export function ExploreSalons({ salons }: { salons: SalonListing[] }) {
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
-  const { salons } = useDb();
 
   const [q, setQ] = useState("");
   const city = params.get("city") ?? "";
@@ -36,7 +35,6 @@ export function ExploreSalons() {
   const results = salons
     .filter(
       (s) =>
-        s.status === "approved" &&
         (!city || s.city === city) &&
         (!category || s.services.some((x) => x.category === category)) &&
         (!term ||

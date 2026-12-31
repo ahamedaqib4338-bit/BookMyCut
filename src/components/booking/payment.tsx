@@ -15,19 +15,17 @@ const METHODS = [
 export function Payment({
   price,
   busy,
-  request,
   onPay,
 }: {
   price: number;
   busy: boolean;
-  request: boolean;
   onPay: () => void;
 }) {
   const [method, setMethod] = useState("card");
   return (
     <div>
       <p className="mb-5 rounded-2xl bg-amber-50 px-5 py-3.5 text-sm text-amber-900">
-        This is a simulated payment. No money moves and no card details are needed.
+        This is a test payment. No real money is taken.
       </p>
       <fieldset disabled={busy} className="space-y-3">
         <legend className="mb-3 text-sm font-medium">Payment method</legend>
@@ -69,14 +67,9 @@ export function Payment({
             <LoaderCircle className="size-5 animate-spin" /> Processing payment
           </>
         ) : (
-          `Pay ${lkr(price + PLATFORM_FEE)}${request ? " and send request" : ""}`
+          `Pay ${lkr(price + PLATFORM_FEE)} and confirm`
         )}
       </Button>
-      {request && (
-        <p className="mt-3 text-center text-sm text-muted">
-          Your payment is only authorised now. It completes when the salon accepts.
-        </p>
-      )}
     </div>
   );
 }

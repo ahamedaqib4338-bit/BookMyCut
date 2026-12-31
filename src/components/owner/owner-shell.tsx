@@ -1,51 +1,106 @@
 "use client";
 
-import { CalendarDays, LayoutDashboard, Scissors, Settings2, Store, Users } from "lucide-react";
-import type { ReactNode } from "react";
-import { isUpcoming, viewAsSalon } from "@/lib/actions";
+import { CalendarDays, LayoutDashboard, List, MessageCircle, Scissors, Settings2, Store, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, type ReactNode } from "react";
+import { viewAsSalon } from "@/lib/actions";
+import type { Diary } from "@/lib/availability";
 import { useDb } from "@/lib/store";
+import type { Inquiry, OwnerSalon } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
+import { liveChat, practiceChat } from "../chat-actions";
 import { DashboardShell } from "../dashboard-shell";
 import { WithViewer } from "../session-sync";
 import { inputClass, StatusBadge } from "../ui";
+import { useFresh } from "../use-fresh";
+import { liveActions, practiceActions } from "./calendar-actions";
 
-/** The signed-in owner's salon and its bookings. Only use inside OwnerShell. */
-export function useOwnerSalon() {
-  const { salons, bookings, session } = useDb();
+/** Set by the practice pages, which show a sample salon without a login. */
+export const Practice = createContext("");
+
+interface OwnerData {
+  viewer: Viewer;
+  salons: OwnerSalon[];
+  diary: Diary;
+  /** Each with only its latest message */
+  inquiries: Inquiry[];
+}
+
+const Owner = createContext<OwnerData | null>(null);
+
+/** The salon being managed, exactly as saved, for the screens that edit it. Only use inside OwnerShell. */
+export function useSavedSalon() {
+  const { session } = useDb();
+  const { viewer, salons } = useContext(Owner)!;
   const id = session?.role === "owner" ? session.salonId : "";
+  return { viewer, salon: salons.find((s) => s.id === id) ?? salons[0] };
+}
+
+/** The salon with its calendar and inquiries. Only use inside OwnerShell or PracticeShell. */
+export function useOwnerSalon() {
+  const db = useDb();
+  const router = useRouter();
+  const practice = useContext(Practice);
+  const owner = useContext(Owner);
+  if (practice || !owner) {
+    const mine = (x: { salonId: string }) => x.salonId === practice;
+    return {
+      /** Where this dashboard's pages start */
+      base: "/barber",
+      salon: db.salons.find((s) => s.id === practice)!,
+      bookings: db.bookings.filter(mine),
+      blocks: db.blocks.filter(mine),
+      inquiries: db.inquiries.filter(mine),
+      act: practiceActions(practice),
+      chat: practiceChat(practice),
+    };
+  }
+  const id = db.session?.role === "owner" ? db.session.salonId : "";
+  const salon = owner.salons.find((s) => s.id === id) ?? owner.salons[0];
+  const mine = (x: { salonId: string }) => x.salonId === salon.id;
   return {
-    salon: salons.find((s) => s.id === id) ?? salons[0],
-    bookings: bookings.filter((b) => b.salonId === id),
+    base: "/owner",
+    salon,
+    bookings: owner.diary.bookings.filter(mine),
+    blocks: owner.diary.blocks.filter(mine),
+    inquiries: owner.inquiries.filter(mine),
+    act: liveActions(salon, router.refresh),
+    chat: liveChat(router.refresh),
   };
 }
 
-export const OwnerShell = ({ viewer, children }: { viewer: Viewer; children: ReactNode }) => (
-  <WithViewer viewer={viewer}>
-    <Shell mine={viewer.salons}>{children}</Shell>
-  </WithViewer>
+export const OwnerShell = ({ children, ...data }: OwnerData & { children: ReactNode }) => (
+  <Owner value={data}>
+    <WithViewer viewer={data.viewer}>
+      <Shell mine={data.viewer.salons}>{children}</Shell>
+    </WithViewer>
+  </Owner>
 );
 
 function Shell({ mine, children }: { mine: Viewer["salons"]; children: ReactNode }) {
-  const { salon, bookings } = useOwnerSalon();
-  const pending = bookings.filter((b) => b.status === "pending" && isUpcoming(b)).length;
+  useFresh();
+  const { salon, inquiries } = useOwnerSalon();
+  const unread = inquiries.filter((q) => q.unreadBySalon).length;
   return (
     <DashboardShell
       nav={[
-        { href: "/owner", label: "Overview", icon: LayoutDashboard },
-        { href: "/owner/appointments", label: "Appointments", icon: CalendarDays, badge: pending },
+        { href: "/owner", label: "Calendar", icon: CalendarDays },
+        { href: "/owner/messages", label: "Messages", icon: MessageCircle, badge: unread },
+        { href: "/owner/appointments", label: "All bookings", icon: List },
         { href: "/owner/services", label: "Services", icon: Scissors },
         { href: "/owner/staff", label: "Staff", icon: Users },
         { href: "/owner/profile", label: "Salon profile", icon: Store },
-        { href: "/owner/preferences", label: "Preferences", icon: Settings2 },
+        { href: "/owner/preferences", label: "Settings", icon: Settings2 },
+        { href: "/owner/overview", label: "Overview", icon: LayoutDashboard },
       ]}
       header={
-        <>
+        <div className="flex items-center justify-between gap-3 lg:block">
           {mine.length > 1 ? (
             <label className="block text-xs text-muted">
               Managing
               <select
                 value={salon.id}
-                onChange={(e) => viewAsSalon(e.target.value)}
+                onChange={(e) => viewAsSalon(e.target.value, mine.find((s) => s.slug === e.target.value)!.name)}
                 className={`${inputClass} mt-1.5 font-medium`}
               >
                 {mine.map((s) => (
@@ -58,10 +113,10 @@ function Shell({ mine, children }: { mine: Viewer["salons"]; children: ReactNode
           ) : (
             <p className="font-medium">{salon.name}</p>
           )}
-          <div className="mt-3">
+          <div className="lg:mt-3">
             <StatusBadge status={salon.status} />
           </div>
-        </>
+        </div>
       }
     >
       {salon.status !== "approved" && (

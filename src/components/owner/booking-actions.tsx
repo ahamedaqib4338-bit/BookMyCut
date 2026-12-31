@@ -1,42 +1,23 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import { useState } from "react";
-import { hasStarted, setBookingStatus } from "@/lib/actions";
+import { hasStarted } from "@/lib/actions";
 import { formatDate, formatTime } from "@/lib/format";
 import type { Booking } from "@/lib/types";
 import { toast } from "../toast";
 import { Button, ConfirmDialog } from "../ui";
+import { useOwnerSalon } from "./owner-shell";
 
 export function BookingActions({ booking: b }: { booking: Booking }) {
+  const { act } = useOwnerSalon();
   const [cancelling, setCancelling] = useState(false);
-  const who = b.customerName.split(" ")[0];
-  if (b.status === "pending")
-    return (
-      <>
-        <Button
-          size="sm"
-          aria-label={`Accept ${b.customerName}'s request`}
-          onClick={() => {
-            setBookingStatus(b.id, "confirmed");
-            toast(`${who}'s booking is confirmed`);
-          }}
-        >
-          <Check className="size-4" /> Accept
-        </Button>
-        <Button
-          size="sm"
-          variant="danger"
-          aria-label={`Reject ${b.customerName}'s request`}
-          onClick={() => {
-            setBookingStatus(b.id, "rejected");
-            toast(`${who}'s request was declined`);
-          }}
-        >
-          <X className="size-4" /> Reject
-        </Button>
-      </>
-    );
+  const [saving, setSaving] = useState(false);
+  const change = async (status: "completed" | "cancelled", text: string) => {
+    setSaving(true);
+    const result = await act.setStatus(b, status);
+    setSaving(false);
+    toast(result.ok ? text : result.error, result.ok ? "ok" : "error");
+  };
   if (b.status === "confirmed")
     return (
       <>
@@ -45,18 +26,17 @@ export function BookingActions({ booking: b }: { booking: Booking }) {
             size="sm"
             variant="soft"
             aria-label={`Mark ${b.customerName}'s appointment as completed`}
-            onClick={() => {
-              setBookingStatus(b.id, "completed");
-              toast("Marked as completed");
-            }}
+            disabled={saving}
+            onClick={() => change("completed", "Marked as done")}
           >
-            Complete
+            Done
           </Button>
         )}
         <Button
           size="sm"
           variant="danger"
           aria-label={`Cancel ${b.customerName}'s appointment`}
+          disabled={saving}
           onClick={() => setCancelling(true)}
         >
           Cancel
@@ -66,10 +46,7 @@ export function BookingActions({ booking: b }: { booking: Booking }) {
             title="Cancel this appointment?"
             action="Cancel appointment"
             onClose={() => setCancelling(false)}
-            onConfirm={() => {
-              setBookingStatus(b.id, "cancelled");
-              toast("Appointment cancelled");
-            }}
+            onConfirm={() => change("cancelled", "Appointment cancelled")}
           >
             {b.customerName}, {b.serviceName} on {formatDate(b.date)} at {formatTime(b.time)}. The customer will be
             refunded in full.

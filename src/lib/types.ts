@@ -10,7 +10,6 @@ export type CategoryId =
   | "mens"
   | "spa";
 
-export type BookingMode = "auto" | "manual";
 /** Only administrators create salons. A draft is hidden until its checks pass and it is published. */
 export type SalonStatus = "draft" | "approved" | "suspended";
 export type ThemeId = "rose" | "sage" | "ocean" | "plum" | "terracotta" | "bronze" | "midnight";
@@ -25,6 +24,8 @@ export interface Service {
   price: number;
   /** Minutes */
   duration: number;
+  /** Set only when the salon overrides the usual rule. Read it through `isInstant` in lib/availability. */
+  instant?: boolean;
 }
 
 export interface Staff {
@@ -93,13 +94,41 @@ export interface Salon {
   hours: DayHours[];
   services: Service[];
   staff: Staff[];
-  bookingMode: BookingMode;
+  /**
+   * How far ahead online booking starts, counted in half-hour slots from the one running now.
+   * 2 at 10:10 means 11:00: the barber keeps 10:30 for people who walk in.
+   */
+  leadSlots: number;
   theme: ThemeId;
   registrationNo: string;
   checks: SalonChecks;
   status: SalonStatus;
   registeredOn: string;
 }
+
+/** A salon as administrators manage it. Here `email` is the owner's private login; the website shows `publicEmail`. */
+export interface AdminSalon extends Salon {
+  /** The database's permanent id. Empty until first saved. */
+  dbId: string;
+  publicEmail: string;
+}
+
+/** What anyone may see of a salon. The owner's name and the verification details stay with administrators. */
+export type PublicSalon = Omit<Salon, "ownerName" | "registrationNo" | "checks" | "registeredOn">;
+
+/** A salon as its owner manages it. */
+export interface OwnerSalon extends PublicSalon {
+  /** The database's permanent id. */
+  dbId: string;
+}
+
+/** Enough of a salon for cards, search and filters. */
+export type SalonListing = Pick<
+  Salon,
+  "id" | "name" | "city" | "area" | "cover" | "rating" | "reviewCount" | "featured" | "status"
+> & { services: Pick<Service, "id" | "name" | "category" | "price" | "instant">[] };
+
+export type Gender = "female" | "male" | "private";
 
 export interface Customer {
   id: string;
@@ -109,10 +138,69 @@ export interface Customer {
   city: string;
   joinedOn: string;
   status: "active" | "suspended";
+  /** Asked with the first inquiry, then remembered. */
+  gender?: Gender;
+}
+
+/** Time the salon filled in itself: a phone booking, a walk-in, or closed for a while. */
+export interface Block {
+  id: string;
+  salonId: string;
+  staffId: string;
+  date: string;
+  time: string;
+  duration: number;
+  kind: "phone" | "walkin" | "closed";
+  name: string;
+  /** Shared by the blocks made when the whole shop closes, so they reopen together. */
+  group?: string;
+}
+
+export interface Message {
+  /** "note" is written by the app, e.g. when an offer is made or paid. */
+  from: "customer" | "salon" | "note";
+  text: string;
+  at: string;
+}
+
+/**
+ * A customer asking for anything other than a haircut. Accepting it creates a pending booking,
+ * which holds the time until the customer pays.
+ */
+export interface Inquiry {
+  id: string;
+  salonId: string;
+  customerId: string;
+  serviceId: string;
+  staffId: string;
+  salonName: string;
+  customerName: string;
+  gender: Gender;
+  phone: string;
+  /** Missing if the salon is no longer live. */
+  salonPhone?: string;
+  serviceName: string;
+  staffName: string;
+  price: number;
+  duration: number;
+  date: string;
+  time: string;
+  /** Oldest first. Lists only load the latest one. */
+  messages: Message[];
+  declined: boolean;
+  /** The latest offer. Its booking is missing if it ran out before it was paid. */
+  bookingId?: string;
+  unreadBySalon: boolean;
+  unreadByCustomer: boolean;
+  createdAt: string;
 }
 
 export interface Booking {
   id: string;
+  /** The number people see. Missing in the sample data, where it is the id. */
+  reference?: string;
+  /** The customer's number, for the salon */
+  phone?: string;
   salonId: string;
   customerId: string;
   serviceId: string;
@@ -135,8 +223,8 @@ export interface Booking {
 }
 
 export type Session =
-  | { role: "customer"; customerId: string }
-  | { role: "owner"; salonId: string }
+  | { role: "customer"; customerId: string; unread: number }
+  | { role: "owner"; salonId: string; salonName: string }
   | { role: "admin" }
   | null;
 
@@ -147,6 +235,7 @@ export interface Database {
   salons: Salon[];
   customers: Customer[];
   bookings: Booking[];
-  enquiries: Enquiry[];
+  blocks: Block[];
+  inquiries: Inquiry[];
   session: Session;
 }

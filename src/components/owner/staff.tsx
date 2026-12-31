@@ -2,21 +2,36 @@
 
 import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useState } from "react";
-import { deleteStaff, isUpcoming, newId, saveStaff } from "@/lib/actions";
+import { isUpcoming } from "@/lib/actions";
 import { DAY_NAMES, formatTime } from "@/lib/format";
-import type { Salon, Staff } from "@/lib/types";
+import { createClient } from "@/lib/supabase/client";
+import type { OwnerSalon, Staff } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
 import { toast } from "../toast";
-import { Avatar, Button, CheckPill, ConfirmDialog, EmptyState, Field, inputClass, Modal, type Errors } from "../ui";
-import { useOwnerSalon } from "./owner-shell";
+import {
+  Avatar,
+  Button,
+  CheckPill,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  FormError,
+  inputClass,
+  Modal,
+  type Errors,
+} from "../ui";
+import { useSave } from "../use-save";
+import { useOwnerSalon, useSavedSalon } from "./owner-shell";
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
 export function OwnerStaff() {
-  const { salon, bookings } = useOwnerSalon();
+  const { salon } = useSavedSalon();
+  const { bookings } = useOwnerSalon();
+  const { save } = useSave();
   const [editing, setEditing] = useState<Staff | "new" | null>(null);
   const [removing, setRemoving] = useState<Staff | null>(null);
-  const booked = removing ? bookings.filter((b) => b.staffId === removing.id && isUpcoming(b)).length : 0;
+  const booked = removing ? bookings.filter((b) => b.staffName === removing.name && isUpcoming(b)).length : 0;
   const add = (
     <Button onClick={() => setEditing("new")}>
       <Plus className="size-4" /> Add staff member
@@ -82,9 +97,9 @@ export function OwnerStaff() {
           title={`Remove ${removing.name}?`}
           action="Remove from team"
           onClose={() => setRemoving(null)}
-          onConfirm={() => {
-            deleteStaff(salon.id, removing.id);
-            toast("Staff member removed");
+          onConfirm={async () => {
+            const error = await save(createClient().from("staff").delete().eq("id", removing.id), "Staff member removed");
+            if (error) toast(error, "error");
           }}
         >
           Customers won&apos;t be able to book with them any more.
@@ -95,14 +110,16 @@ export function OwnerStaff() {
   );
 }
 
-function StaffForm({ salon, member, onClose }: { salon: Salon; member?: Staff; onClose: () => void }) {
+function StaffForm({ salon, member, onClose }: { salon: OwnerSalon; member?: Staff; onClose: () => void }) {
   const [errors, setErrors] = useState<Errors>({});
+  const [failed, setFailed] = useState("");
+  const { busy, save } = useSave();
   return (
     <Modal title={member ? "Edit staff member" : "Add staff member"} onClose={onClose}>
       <form
         noValidate
         className="space-y-5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const f = Object.fromEntries(data) as Record<string, string>;
@@ -115,25 +132,30 @@ function StaffForm({ salon, member, onClose }: { salon: Salon; member?: Staff; o
           };
           setErrors(next);
           if (Object.values(next).some(Boolean)) return;
-          saveStaff(salon.id, {
-            id: member?.id ?? newId("t"),
-            name: f.name.trim(),
-            title: f.title.trim(),
-            start: f.start,
-            end: f.end,
-            days,
-            serviceIds: data.getAll("services") as string[],
-          });
-          toast(member ? "Staff profile updated" : "Staff member added");
-          onClose();
+          const error = await save(
+            createClient().rpc("save_staff", {
+              p_salon: salon.dbId,
+              p_member: { id: member?.id ?? null, name: f.name, title: f.title, start: f.start, end: f.end, days },
+              p_services: data.getAll("services") as string[],
+            }),
+            member ? "Staff profile updated" : "Staff member added",
+          );
+          setFailed(error);
+          if (!error) onClose();
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" error={errors.name}>
-            <input name="name" defaultValue={member?.name} className={inputClass} />
+            <input name="name" maxLength={100} defaultValue={member?.name} className={inputClass} />
           </Field>
           <Field label="Role" error={errors.title}>
-            <input name="title" defaultValue={member?.title} placeholder="Senior Stylist" className={inputClass} />
+            <input
+              name="title"
+              maxLength={100}
+              defaultValue={member?.title}
+              placeholder="Senior Stylist"
+              className={inputClass}
+            />
           </Field>
         </div>
         <fieldset>
@@ -183,8 +205,11 @@ function StaffForm({ salon, member, onClose }: { salon: Salon; member?: Staff; o
             <p className="text-sm text-muted">Add services first, then assign them here.</p>
           )}
         </fieldset>
+        <FormError>{failed}</FormError>
         <div className="flex justify-end">
-          <Button type="submit">{member ? "Save changes" : "Add staff member"}</Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : member ? "Save changes" : "Add staff member"}
+          </Button>
         </div>
       </form>
     </Modal>

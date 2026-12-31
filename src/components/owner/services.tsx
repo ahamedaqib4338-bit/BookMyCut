@@ -3,19 +3,24 @@
 import { Clock, Pencil, Plus, Scissors, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { CATEGORIES, categoryName } from "@/data/categories";
-import { deleteService, isUpcoming, newId, saveService } from "@/lib/actions";
+import { isUpcoming } from "@/lib/actions";
+import { isInstant } from "@/lib/availability";
 import { formatDuration, lkr } from "@/lib/format";
-import type { CategoryId, Salon, Service } from "@/lib/types";
+import { createClient } from "@/lib/supabase/client";
+import type { OwnerSalon, Service } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
 import { toast } from "../toast";
-import { Button, CheckPill, ConfirmDialog, EmptyState, Field, inputClass, Modal, type Errors } from "../ui";
-import { useOwnerSalon } from "./owner-shell";
+import { Button, CheckPill, ConfirmDialog, EmptyState, Field, FormError, inputClass, Modal, type Errors } from "../ui";
+import { useSave } from "../use-save";
+import { useOwnerSalon, useSavedSalon } from "./owner-shell";
 
 export function OwnerServices() {
-  const { salon, bookings } = useOwnerSalon();
+  const { salon } = useSavedSalon();
+  const { bookings } = useOwnerSalon();
+  const { save } = useSave();
   const [editing, setEditing] = useState<Service | "new" | null>(null);
   const [deleting, setDeleting] = useState<Service | null>(null);
-  const booked = deleting ? bookings.filter((b) => b.serviceId === deleting.id && isUpcoming(b)).length : 0;
+  const booked = deleting ? bookings.filter((b) => b.serviceName === deleting.name && isUpcoming(b)).length : 0;
   const add = (
     <Button onClick={() => setEditing("new")}>
       <Plus className="size-4" /> Add service
@@ -41,6 +46,7 @@ export function OwnerServices() {
                       <Clock className="size-3.5" /> {formatDuration(s.duration)}
                     </span>
                     <span>{categoryName(s.category)}</span>
+                    <span>{isInstant(s) ? "Book now" : "Send inquiry first"}</span>
                     {!team.length && (
                       <span className="text-amber-800">No staff assigned, so customers can&apos;t book it</span>
                     )}
@@ -72,9 +78,9 @@ export function OwnerServices() {
           title={`Delete ${deleting.name}?`}
           action="Delete service"
           onClose={() => setDeleting(null)}
-          onConfirm={() => {
-            deleteService(salon.id, deleting.id);
-            toast("Service deleted");
+          onConfirm={async () => {
+            const error = await save(createClient().from("services").delete().eq("id", deleting.id), "Service deleted");
+            if (error) toast(error, "error");
           }}
         >
           Customers won&apos;t be able to book it any more.
@@ -85,14 +91,16 @@ export function OwnerServices() {
   );
 }
 
-function ServiceForm({ salon, service, onClose }: { salon: Salon; service?: Service; onClose: () => void }) {
+function ServiceForm({ salon, service, onClose }: { salon: OwnerSalon; service?: Service; onClose: () => void }) {
   const [errors, setErrors] = useState<Errors>({});
+  const [failed, setFailed] = useState("");
+  const { busy, save } = useSave();
   return (
     <Modal title={service ? "Edit service" : "Add service"} onClose={onClose}>
       <form
         noValidate
         className="space-y-5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const f = Object.fromEntries(data) as Record<string, string>;
@@ -106,24 +114,28 @@ function ServiceForm({ salon, service, onClose }: { salon: Salon; service?: Serv
           };
           setErrors(next);
           if (Object.values(next).some(Boolean)) return;
-          saveService(
-            salon.id,
-            {
-              id: service?.id ?? newId("s"),
-              name: f.name.trim(),
-              description: f.description.trim(),
-              category: f.category as CategoryId,
-              price,
-              duration,
-            },
-            data.getAll("staff") as string[],
+          const error = await save(
+            createClient().rpc("save_service", {
+              p_salon: salon.dbId,
+              p_service: {
+                id: service?.id ?? null,
+                name: f.name,
+                description: f.description,
+                category: f.category,
+                price,
+                duration,
+                instant: f.instant ? f.instant === "yes" : null,
+              },
+              p_staff: data.getAll("staff") as string[],
+            }),
+            service ? "Service updated" : "Service added",
           );
-          toast(service ? "Service updated" : "Service added");
-          onClose();
+          setFailed(error);
+          if (!error) onClose();
         }}
       >
         <Field label="Service name" error={errors.name}>
-          <input name="name" defaultValue={service?.name} className={inputClass} />
+          <input name="name" maxLength={100} defaultValue={service?.name} className={inputClass} />
         </Field>
         <Field label="Category">
           <select name="category" defaultValue={service?.category} className={inputClass}>
@@ -135,7 +147,18 @@ function ServiceForm({ salon, service, onClose }: { salon: Salon; service?: Serv
           </select>
         </Field>
         <Field label="Description" error={errors.description}>
-          <textarea name="description" rows={2} defaultValue={service?.description} className={inputClass} />
+          <textarea name="description" rows={2} maxLength={500} defaultValue={service?.description} className={inputClass} />
+        </Field>
+        <Field label="How do customers book?">
+          <select
+            name="instant"
+            defaultValue={service?.instant === undefined ? "" : service.instant ? "yes" : "no"}
+            className={inputClass}
+          >
+            <option value="">Automatic: haircuts book now, others send inquiry</option>
+            <option value="yes">Book now</option>
+            <option value="no">Send inquiry first</option>
+          </select>
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Price (LKR)" error={errors.price}>
@@ -169,8 +192,11 @@ function ServiceForm({ salon, service, onClose }: { salon: Salon; service?: Serv
             </div>
           </fieldset>
         )}
+        <FormError>{failed}</FormError>
         <div className="flex justify-end">
-          <Button type="submit">{service ? "Save changes" : "Add service"}</Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : service ? "Save changes" : "Add service"}
+          </Button>
         </div>
       </form>
     </Modal>

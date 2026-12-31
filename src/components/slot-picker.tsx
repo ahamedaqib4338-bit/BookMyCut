@@ -1,12 +1,13 @@
 "use client";
 
 import { CalendarX, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { lastBookableDay } from "@/lib/actions";
-import { getSlots } from "@/lib/availability";
+import { getSlots, type Diary } from "@/lib/availability";
+import { loadBusy } from "@/lib/busy";
 import { formatDate, formatTime, fromKey, todayKey, toKey } from "@/lib/format";
-import { useDb } from "@/lib/store";
-import type { Salon } from "@/lib/types";
+import type { Block, PublicSalon } from "@/lib/types";
+import { Button } from "./ui";
 
 const PARTS = [
   { label: "Morning", test: (t: string) => t < "12:00" },
@@ -19,23 +20,59 @@ export interface SlotValue {
   time: string;
 }
 
+interface PickerProps {
+  salon: PublicSalon;
+  staffIds: string[];
+  duration: number;
+  /** What is already taken */
+  diary: Diary;
+  ignoreId?: string;
+  /** The salon is choosing, so times kept for walk-ins show too */
+  bySalon?: boolean;
+  value: SlotValue;
+  onChange: (v: SlotValue) => void;
+}
+
+/** For customers: asks the database what is taken each time it opens. */
+export function LiveSlotPicker(props: Omit<PickerProps, "diary" | "bySalon">) {
+  const id = props.salon.id;
+  const [busy, setBusy] = useState<Block[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(
+    () =>
+      loadBusy(id).then((taken) => {
+        setBusy(taken);
+        setFailed(!taken);
+      }),
+    [id],
+  );
+  useEffect(() => {
+    load();
+  }, [load]);
+  if (busy) return <SlotPicker {...props} diary={{ bookings: [], blocks: busy }} />;
+  return (
+    <div className="flex min-h-48 flex-col items-center justify-center gap-4 rounded-2xl bg-sand/60 p-6 text-center text-sm text-muted" role="status">
+      {failed ? "We couldn't load the free times. Check your connection." : "Loading free times"}
+      {failed && (
+        <Button size="sm" variant="secondary" onClick={load}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Month calendar plus open times. `time` is empty until a slot is picked. */
 export function SlotPicker({
   salon,
   staffIds,
   duration,
+  diary,
   ignoreId,
+  bySalon,
   value,
   onChange,
-}: {
-  salon: Salon;
-  staffIds: string[];
-  duration: number;
-  ignoreId?: string;
-  value: SlotValue;
-  onChange: (v: SlotValue) => void;
-}) {
-  const { bookings } = useDb();
+}: PickerProps) {
   const today = todayKey();
   const last = lastBookableDay();
   const [month, setMonth] = useState((value.date || today).slice(0, 7));
@@ -45,7 +82,7 @@ export function SlotPicker({
   const lead = (first.getDay() + 6) % 7; // weeks start on Monday
   const shift = (n: number) => setMonth(toKey(new Date(year, monthNo - 1 + n, 1)).slice(0, 7));
 
-  const query = { salon, staffIds, duration, bookings, ignoreId };
+  const query = { salon, staffIds, duration, diary, ignoreId, bySalon };
   const days = Array.from({ length: new Date(year, monthNo, 0).getDate() }, (_, i) => {
     const date = `${month}-${String(i + 1).padStart(2, "0")}`;
     return { date, slots: date < today || date > last ? [] : getSlots({ ...query, date }) };

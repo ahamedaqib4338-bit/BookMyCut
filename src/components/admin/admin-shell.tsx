@@ -2,13 +2,20 @@
 
 import { CalendarDays, Inbox, KeyRound, LayoutDashboard, Store, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { useDb } from "@/lib/store";
 import type { Viewer } from "@/lib/viewer";
 import { DashboardShell } from "../dashboard-shell";
 import { WithViewer } from "../session-sync";
 
-export function AdminShell({ viewer, children }: { viewer: Viewer; children: ReactNode }) {
-  const waiting = useDb().enquiries.filter((e) => e.status === "new").length;
+export function AdminShell({
+  viewer,
+  waiting,
+  children,
+}: {
+  viewer: Viewer;
+  /** New enquiries */
+  waiting: number;
+  children: ReactNode;
+}) {
   return (
     <WithViewer viewer={viewer}>
       <DashboardShell

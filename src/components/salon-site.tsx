@@ -4,27 +4,23 @@ import Link from "next/link";
 import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { themeStyle } from "@/data/themes";
-import { useDb } from "@/lib/store";
-import type { Salon } from "@/lib/types";
+import type { PublicSalon } from "@/lib/types";
 import { Photo } from "./photo";
 import {
   ContactList,
   Gallery,
   HoursList,
+  isBookable,
+  isPreview,
   PreviewNote,
   ReviewList,
-  SalonUnavailable,
   ServiceMenu,
   TeamList,
-  useVisibleSalon,
 } from "./salon-sections";
-import { ButtonLink, PageSkeleton, Rating } from "./ui";
+import { ButtonLink, Rating } from "./ui";
 
 /** Header, footer and colours around every page of one salon's own website. */
-export function SalonSiteFrame({ slug, children }: { slug: string; children: ReactNode }) {
-  const { salon, bookable } = useVisibleSalon(slug);
-  const theme = useDb().salons.find((s) => s.id === slug)?.theme ?? "rose";
-  if (!salon) return <main className="flex-1">{children}</main>;
+export function SalonSiteFrame({ salon, children }: { salon: PublicSalon; children: ReactNode }) {
   const home = `/s/${salon.id}`;
   const links = [
     ["Services", "services"],
@@ -34,7 +30,7 @@ export function SalonSiteFrame({ slug, children }: { slug: string; children: Rea
   ].filter((l): l is string[] => !!l);
 
   return (
-    <div style={themeStyle(theme)} className="flex flex-1 flex-col bg-ivory">
+    <div style={themeStyle(salon.theme)} className="flex flex-1 flex-col bg-ivory">
       <header className="sticky top-0 z-30 border-b border-line bg-ivory/95 backdrop-blur-md">
         <div className="wrap flex h-18 items-center justify-between gap-5">
           <Link href={home} className="min-w-0 truncate font-display text-xl sm:text-2xl">
@@ -47,7 +43,7 @@ export function SalonSiteFrame({ slug, children }: { slug: string; children: Rea
               </Link>
             ))}
           </nav>
-          {bookable && (
+          {isBookable(salon) && (
             <ButtonLink href={`${home}/book`} size="sm">
               Book now
             </ButtonLink>
@@ -79,7 +75,7 @@ const Section = ({ id, title, children }: { id: string; title: string; children:
   </section>
 );
 
-export function SalonHero({ salon, action, small }: { salon: Salon; action?: ReactNode; small?: boolean }) {
+export function SalonHero({ salon, action, small }: { salon: PublicSalon; action?: ReactNode; small?: boolean }) {
   return (
     <div className={`relative flex items-end overflow-hidden bg-ink ${small ? "min-h-64" : "min-h-[72dvh]"}`}>
       <Photo src={salon.cover} alt="" sizes={small ? "480px" : "100vw"} preload={!small} />
@@ -102,13 +98,12 @@ export function SalonHero({ salon, action, small }: { salon: Salon; action?: Rea
   );
 }
 
-export function SalonSite({ slug }: { slug: string }) {
-  const { ready, salon, preview, bookable } = useVisibleSalon(slug);
-  if (!salon) return ready ? <SalonUnavailable standalone /> : <PageSkeleton />;
+export function SalonSite({ salon }: { salon: PublicSalon }) {
+  const bookable = isBookable(salon);
   const bookHref = `/s/${salon.id}/book`;
   return (
     <>
-      {preview && (
+      {isPreview(salon) && (
         <div className="wrap py-3">
           <PreviewNote />
         </div>

@@ -1,26 +1,32 @@
 "use client";
 
 import { Plus, Store } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { setSalonStatus } from "@/lib/actions";
 import { formatDate } from "@/lib/format";
-import { useDb } from "@/lib/store";
-import type { Salon, SalonStatus } from "@/lib/types";
+import { createClient, problem } from "@/lib/supabase/client";
+import type { AdminSalon, SalonStatus } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
 import { DataTable } from "../data-table";
 import { toast } from "../toast";
 import { Button, ButtonLink, ConfirmDialog, EmptyState, inputClass, StatusBadge, Tabs } from "../ui";
 
-export function SalonActions({ salon: s }: { salon: Salon }) {
+export function SalonActions({ salon: s }: { salon: AdminSalon }) {
   const [suspending, setSuspending] = useState(false);
-  const set = (status: SalonStatus, message: string) => {
-    setSalonStatus(s.id, status);
+  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const set = async (status: SalonStatus, message: string) => {
+    setBusy(true);
+    const { error } = await createClient().rpc("set_salon_status", { p_salon: s.dbId, p_status: status });
+    setBusy(false);
+    if (error) return toast(problem(error), "error");
     toast(message);
+    router.refresh();
   };
   if (s.status === "approved")
     return (
       <>
-        <Button size="sm" variant="danger" aria-label={`Suspend ${s.name}`} onClick={() => setSuspending(true)}>
+        <Button size="sm" variant="danger" disabled={busy} aria-label={`Suspend ${s.name}`} onClick={() => setSuspending(true)}>
           Suspend
         </Button>
         {suspending && (
@@ -39,7 +45,7 @@ export function SalonActions({ salon: s }: { salon: Salon }) {
     );
   if (s.status === "draft") return null;
   return (
-    <Button size="sm" aria-label={`Reinstate ${s.name}`} onClick={() => set("approved", `${s.name} is live again`)}>
+    <Button size="sm" disabled={busy} aria-label={`Reinstate ${s.name}`} onClick={() => set("approved", `${s.name} is live again`)}>
       Reinstate
     </Button>
   );
@@ -53,15 +59,12 @@ const LABELS: Record<Filter, string> = {
   suspended: "Suspended",
 };
 
-export function AdminSalons() {
-  const { salons, bookings } = useDb();
+export function AdminSalons({ salons }: { salons: AdminSalon[] }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
   const matching = salons.filter((s) => !term || `${s.name} ${s.city} ${s.ownerName}`.toLowerCase().includes(term));
-  const rows = matching
-    .filter((s) => filter === "all" || s.status === filter)
-    .sort((a, b) => b.registeredOn.localeCompare(a.registeredOn));
+  const rows = matching.filter((s) => filter === "all" || s.status === filter);
   return (
     <>
       <PageTitle
@@ -109,7 +112,6 @@ export function AdminSalons() {
             { header: "Owner", cell: (s) => s.ownerName },
             { header: "City", cell: (s) => s.city },
             { header: "Added", cell: (s) => formatDate(s.registeredOn), className: "whitespace-nowrap" },
-            { header: "Bookings", cell: (s) => bookings.filter((b) => b.salonId === s.id).length },
             { header: "Status", cell: (s) => <StatusBadge status={s.status} /> },
           ]}
           actions={(s) => (

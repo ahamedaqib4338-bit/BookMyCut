@@ -3,7 +3,8 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
-type Toast = { id: number; text: string; tone: "ok" | "error" };
+type Action = { label: string; run: () => void };
+type Toast = { id: number; text: string; tone: "ok" | "error"; action?: Action };
 const EMPTY: Toast[] = [];
 let toasts = EMPTY;
 let next = 0;
@@ -13,11 +14,13 @@ const emit = (list: Toast[]) => {
   listeners.forEach((l) => l());
 };
 
-export function toast(text: string, tone: Toast["tone"] = "ok") {
+export function toast(text: string, tone: Toast["tone"] = "ok", action?: Action) {
   const id = next++;
-  emit([...toasts.slice(-2), { id, text, tone }]);
-  setTimeout(() => emit(toasts.filter((t) => t.id !== id)), 4000);
+  emit([...toasts.slice(-2), { id, text, tone, action }]);
+  setTimeout(() => dismiss(id), action ? 8000 : 4000);
 }
+
+const dismiss = (id: number) => emit(toasts.filter((t) => t.id !== id));
 
 export function Toaster() {
   const items = useSyncExternalStore(
@@ -41,6 +44,18 @@ export function Toaster() {
             <CircleAlert className="size-4 shrink-0 text-petal" />
           )}
           {t.text}
+          {t.action && (
+            <button
+              type="button"
+              onClick={() => {
+                t.action!.run();
+                dismiss(t.id);
+              }}
+              className="pointer-events-auto -my-2 -mr-3 min-h-11 rounded-full px-3 font-semibold text-petal underline underline-offset-4"
+            >
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>

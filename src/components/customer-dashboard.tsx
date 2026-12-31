@@ -1,19 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarHeart, CalendarPlus, History, Pencil } from "lucide-react";
+import { CalendarHeart, CalendarPlus, History, MessageCircle, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CITIES } from "@/data/categories";
-import { isUpcoming, rescheduleBooking, setBookingStatus, updateCustomer } from "@/lib/actions";
+import { isUpcoming, updateCustomer } from "@/lib/actions";
+import { bookingRef } from "@/lib/bookings";
+import { busyIdOf } from "@/lib/busy";
 import { formatDate, formatTime, isPhone, lkr } from "@/lib/format";
-import { useCurrentCustomer, useDb } from "@/lib/store";
+import { useCurrentCustomer } from "@/lib/store";
 import { createClient } from "@/lib/supabase/client";
-import type { Booking, Customer } from "@/lib/types";
+import type { Booking, Customer, Inquiry, PublicSalon } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
+import { liveChat } from "./chat-actions";
 import { AccountSettings } from "./customer-account";
+import { InquiryChat, InquiryList } from "./inquiry-chat";
 import { Photo } from "./photo";
 import { WithViewer } from "./session-sync";
-import { SlotPicker, type SlotValue } from "./slot-picker";
+import { LiveSlotPicker, type SlotValue } from "./slot-picker";
 import { toast } from "./toast";
 import {
   Avatar,
@@ -29,8 +34,52 @@ import {
   Tabs,
   type Errors,
 } from "./ui";
+import { useFresh } from "./use-fresh";
+import { useSave } from "./use-save";
 
-export const CustomerDashboard = ({ viewer }: { viewer: Viewer }) => (
+interface ConversationProps {
+  /** With the whole conversation. Missing if there is none at this address. */
+  inquiry?: Inquiry;
+  bookings: Booking[];
+}
+
+export const CustomerChat = ({ viewer, ...props }: ConversationProps & { viewer: Viewer }) => (
+  <WithViewer viewer={viewer}>
+    <Chat {...props} />
+  </WithViewer>
+);
+
+function Chat({ inquiry, bookings }: ConversationProps) {
+  useFresh();
+  const router = useRouter();
+  return (
+    <div className="wrap py-6 lg:py-10">
+      {inquiry ? (
+        <InquiryChat
+          inquiry={inquiry}
+          bookings={bookings}
+          act={liveChat(router.refresh)}
+          side="customer"
+          back="/account?view=messages"
+        />
+      ) : (
+        <EmptyState icon={MessageCircle} title="Message not found" action={<ButtonLink href="/account?view=messages">All messages</ButtonLink>} />
+      )}
+    </div>
+  );
+}
+
+interface DashboardProps {
+  bookings: Booking[];
+  /** Each with only its latest message */
+  inquiries: Inquiry[];
+  /** The live salons those bookings are at */
+  salons: PublicSalon[];
+  /** Open on the messages tab */
+  messages: boolean;
+}
+
+export const CustomerDashboard = ({ viewer, ...props }: DashboardProps & { viewer: Viewer }) => (
   <WithViewer viewer={viewer}>
     {viewer.suspended && (
       <p className="wrap mt-8">
@@ -39,7 +88,7 @@ export const CustomerDashboard = ({ viewer }: { viewer: Viewer }) => (
         </span>
       </p>
     )}
-    <Dashboard />
+    <Dashboard {...props} />
   </WithViewer>
 );
 
@@ -51,19 +100,24 @@ const PAYMENT_NOTE: Record<Booking["status"], string> = {
   rejected: "released",
 };
 
-function Dashboard() {
+function Dashboard({ bookings, inquiries, salons, messages }: DashboardProps) {
+  useFresh();
+  const { save } = useSave();
   const customer = useCurrentCustomer();
-  const { bookings } = useDb();
-  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const [tab, setTab] = useState<"upcoming" | "messages" | "past">(messages ? "messages" : "upcoming");
   const [editing, setEditing] = useState(false);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [moving, setMoving] = useState<Booking | null>(null);
   if (!customer) return null;
 
-  const mine = bookings.filter((b) => b.customerId === customer.id);
+  // Unpaid offers live in Messages until they are booked.
+  const mine = bookings.filter((b) => b.status !== "pending");
+  const unread = inquiries.filter((q) => q.unreadByCustomer).length;
   const when = (b: Booking) => b.date + b.time;
   const upcoming = mine.filter(isUpcoming).sort((a, b) => when(a).localeCompare(when(b)));
   const past = mine.filter((b) => !isUpcoming(b)).sort((a, b) => when(b).localeCompare(when(a)));
+  const salonOf = (b: Booking) => salons.find((s) => s.id === b.salonId);
+  const movingSalon = moving && salonOf(moving);
   const list = tab === "upcoming" ? upcoming : past;
 
   return (
@@ -102,16 +156,30 @@ function Dashboard() {
             onChange={setTab}
             options={[
               { value: "upcoming", label: "Upcoming", count: upcoming.length },
+              { value: "messages", label: "Messages", count: inquiries.length },
               { value: "past", label: "Previous", count: past.length },
             ]}
           />
         </div>
-        {list.length ? (
+        {unread > 0 && tab !== "messages" && (
+          <button
+            type="button"
+            onClick={() => setTab("messages")}
+            className="mb-5 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-blush px-5 text-left font-medium text-rose hover:bg-petal"
+          >
+            <MessageCircle className="size-5" /> {unread} new {unread === 1 ? "message" : "messages"}
+          </button>
+        )}
+        {tab === "messages" ? (
+          <InquiryList items={inquiries} bookings={bookings} side="customer" href={(id) => `/account/messages/${id}`} />
+        ) : list.length ? (
           <ul className="space-y-4">
             {list.map((b) => (
               <BookingRow
                 key={b.id}
                 booking={b}
+                inquiry={inquiries.find((q) => q.bookingId === b.id)}
+                salon={salonOf(b)}
                 onCancel={() => setCancelling(b)}
                 onReschedule={() => setMoving(b)}
               />
@@ -133,17 +201,20 @@ function Dashboard() {
       </div>
 
       {editing && <ProfileForm customer={customer} onClose={() => setEditing(false)} />}
-      {moving && <Reschedule booking={moving} onClose={() => setMoving(null)} />}
+      {moving && movingSalon && <Reschedule booking={moving} salon={movingSalon} onClose={() => setMoving(null)} />}
       {cancelling && (
         <ConfirmDialog
           title="Cancel this appointment?"
           action="Cancel appointment"
           onClose={() => setCancelling(null)}
-          onConfirm={() => {
+          onConfirm={async () => {
             // The start time may have passed while this page was open.
             if (!isUpcoming(cancelling)) return toast("This appointment has already started", "error");
-            setBookingStatus(cancelling.id, "cancelled");
-            toast("Appointment cancelled");
+            const error = await save(
+              createClient().rpc("set_booking_status", { p_booking: cancelling.id, p_status: "cancelled" }),
+              "Appointment cancelled",
+            );
+            if (error) toast(error, "error");
           }}
         >
           {cancelling.serviceName} at {cancelling.salonName}, {formatDate(cancelling.date)} at{" "}
@@ -156,17 +227,22 @@ function Dashboard() {
 
 function BookingRow({
   booking: b,
+  inquiry,
+  salon,
   onCancel,
   onReschedule,
 }: {
   booking: Booking;
+  /** Where it was agreed, if it wasn't booked at once */
+  inquiry?: Inquiry;
+  /** Missing if the salon is no longer live. */
+  salon?: PublicSalon;
   onCancel: () => void;
   onReschedule: () => void;
 }) {
-  const salon = useDb().salons.find((s) => s.id === b.salonId);
   const upcoming = isUpcoming(b);
-  const canMove = salon?.status === "approved" && salon.staff.some((s) => s.id === b.staffId);
-  const canRebook = salon?.status === "approved" && salon.services.some((s) => s.id === b.serviceId);
+  const canMove = salon?.staff.some((s) => s.id === b.staffId);
+  const canRebook = salon?.services.some((s) => s.id === b.serviceId);
   return (
     <li className="card flex flex-col gap-5 p-5 sm:flex-row">
       <div className="relative h-32 shrink-0 overflow-hidden rounded-2xl bg-sand sm:h-auto sm:min-h-32 sm:w-36">
@@ -189,13 +265,18 @@ function BookingRow({
           {formatDate(b.date, true)}, {formatTime(b.time)}
         </p>
         <p className="mt-1 text-sm text-muted">
-          {lkr(b.price + b.fee)} {PAYMENT_NOTE[b.status]}, ref {b.id}
+          {lkr(b.price + b.fee)} {PAYMENT_NOTE[b.status]}, ref {bookingRef(b)}
         </p>
         <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
-          {upcoming && canMove && (
+          {upcoming && b.type === "instant" && canMove && (
             <Button variant="secondary" size="sm" onClick={onReschedule}>
               Reschedule
             </Button>
+          )}
+          {inquiry && (
+            <ButtonLink href={`/account/messages/${inquiry.id}`} variant="secondary" size="sm">
+              <MessageCircle className="size-4" /> Messages
+            </ButtonLink>
           )}
           {upcoming && (
             <Button variant="danger" size="sm" onClick={onCancel}>
@@ -213,22 +294,23 @@ function BookingRow({
   );
 }
 
-function Reschedule({ booking, onClose }: { booking: Booking; onClose: () => void }) {
-  const salon = useDb().salons.find((s) => s.id === booking.salonId)!;
+function Reschedule({ booking, salon, onClose }: { booking: Booking; salon: PublicSalon; onClose: () => void }) {
   const [slot, setSlot] = useState<SlotValue>({ date: "", time: "" });
   const [error, setError] = useState("");
+  const [tries, setTries] = useState(0);
+  const { busy, save } = useSave();
   return (
     <Modal title="Choose a new time" wide onClose={onClose}>
       <p className="-mt-3 mb-6 text-sm text-muted">
         {booking.serviceName} with {booking.staffName}, currently {formatDate(booking.date)} at{" "}
         {formatTime(booking.time)}.
-        {salon.bookingMode === "manual" && " The salon will need to approve the new time."}
       </p>
-      <SlotPicker
+      <LiveSlotPicker
+        key={tries} // loads the times again after a refusal
         salon={salon}
         staffIds={[booking.staffId]}
         duration={booking.duration}
-        ignoreId={booking.id}
+        ignoreId={busyIdOf(booking)}
         value={slot}
         onChange={setSlot}
       />
@@ -239,20 +321,19 @@ function Reschedule({ booking, onClose }: { booking: Booking; onClose: () => voi
             Keep current time
           </Button>
           <Button
-            disabled={!slot.time}
-            onClick={() => {
-              const result = rescheduleBooking(booking.id, slot.date, slot.time);
-              if (!result.ok) {
-                setSlot({ ...slot, time: "" });
-                return setError(result.error);
-              }
-              toast(
-                `${result.value === "pending" ? "New time requested" : "Moved to"} ${formatDate(slot.date)}, ${formatTime(slot.time)}`,
+            disabled={!slot.time || busy}
+            onClick={async () => {
+              const failed = await save(
+                createClient().rpc("reschedule_booking", { p_booking: booking.id, p_date: slot.date, p_time: slot.time }),
+                `Moved to ${formatDate(slot.date)}, ${formatTime(slot.time)}`,
               );
-              onClose();
+              if (!failed) return onClose();
+              setSlot({ ...slot, time: "" });
+              setTries(tries + 1);
+              setError(failed);
             }}
           >
-            Reschedule
+            {busy ? "Saving…" : "Reschedule"}
           </Button>
         </div>
       </div>

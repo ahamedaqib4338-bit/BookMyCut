@@ -1,4 +1,4 @@
-import type { Salon, SalonChecks } from "./types";
+import type { AdminSalon, DayHours, SalonChecks } from "./types";
 import { DAY_NAMES, isEmail, isPhone, toMinutes } from "./format";
 
 export const CHECKS: { key: keyof SalonChecks; label: string; detail: string }[] = [
@@ -25,9 +25,20 @@ export const slugify = (v: string) =>
 const digits = (v: string) => v.replace(/\D/g, "").replace(/^94/, "0");
 const same = (a: string, b: string) => !!a.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** Enough of the other salons to spot a clash. */
+export type SalonKey = Pick<AdminSalon, "dbId" | "id" | "name" | "phone" | "registrationNo">;
+export const salonKey = ({ dbId, id, name, phone, registrationNo }: AdminSalon): SalonKey => ({
+  dbId,
+  id,
+  name,
+  phone,
+  registrationNo,
+});
+
 /** Everything that stops a salon going live. An empty list means it can be published. */
-export function salonProblems(s: Salon, others: Salon[]): Problem[] {
+export function salonProblems(s: AdminSalon, all: SalonKey[]): Problem[] {
   const out: Problem[] = [];
+  const others = all.filter((o) => o.dbId !== s.dbId);
   const need = (ok: boolean, step: number, field: string, text: string) => {
     if (!ok) out.push({ step, field, text });
   };
@@ -35,6 +46,7 @@ export function salonProblems(s: Salon, others: Salon[]): Problem[] {
   need(s.name.trim().length >= 2, 0, "name", "Enter the salon's name");
   need(s.ownerName.trim().length >= 2, 0, "ownerName", "Enter the owner's name");
   need(isEmail(s.email), 0, "email", "Enter a valid email address");
+  need(!s.publicEmail.trim() || isEmail(s.publicEmail), 0, "publicEmail", "Enter a valid email address, or leave it empty");
   need(isPhone(s.phone), 0, "phone", "Use a number like 011 234 5678");
   need(s.area.trim().length >= 2, 0, "area", "Enter a neighbourhood");
   need(s.address.trim().length >= 5, 0, "address", "Enter the street address");
@@ -73,3 +85,7 @@ export function salonProblems(s: Salon, others: Salon[]): Problem[] {
     );
   return out;
 }
+
+/** Hours as the database takes them: a closed day still needs times. */
+export const hoursRow = (hours: DayHours[]) =>
+  hours.map((h) => (h.closed ? { open: h.open || "09:00", close: h.close || "17:00", closed: true } : { ...h }));

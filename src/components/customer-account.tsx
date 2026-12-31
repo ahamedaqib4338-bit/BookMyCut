@@ -132,7 +132,7 @@ function DeleteAccount({ customer, onClose }: { customer: Customer; onClose: () 
   return (
     <Modal title="Delete your account?" onClose={onClose}>
       <p className="mb-5 text-muted">
-        This removes your login, name, mobile number and city, and cancels your upcoming appointments. Salons keep a record
+        This removes your login, name, mobile number, city and messages, and cancels your upcoming appointments. Salons keep a record
         of past visits without your name. It can&apos;t be undone.
       </p>
       <form noValidate className="space-y-5" onSubmit={submit}>

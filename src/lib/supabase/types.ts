@@ -65,11 +65,69 @@ export type Database = {
         }
         Relationships: []
       }
+      blocks: {
+        Row: {
+          created_at: string
+          date: string
+          duration: number
+          during: unknown
+          group_id: string | null
+          id: string
+          kind: string
+          name: string
+          salon_id: string
+          staff_id: string
+          start_time: string
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          duration: number
+          during?: never
+          group_id?: string | null
+          id?: string
+          kind: string
+          name?: string
+          salon_id: string
+          staff_id: string
+          start_time: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          duration?: number
+          during?: never
+          group_id?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          salon_id?: string
+          staff_id?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blocks_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blocks_staff_id_salon_id_fkey"
+            columns: ["staff_id", "salon_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id", "salon_id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           created_at: string
           customer_id: string | null
           customer_name: string
+          customer_phone: string
           date: string
           duration: number
           during: unknown
@@ -92,6 +150,7 @@ export type Database = {
           created_at?: string
           customer_id?: string | null
           customer_name: string
+          customer_phone?: string
           date: string
           duration: number
           during?: never
@@ -113,6 +172,7 @@ export type Database = {
           created_at?: string
           customer_id?: string | null
           customer_name?: string
+          customer_phone?: string
           date?: string
           duration?: number
           during?: never
@@ -198,6 +258,111 @@ export type Database = {
         }
         Relationships: []
       }
+      inquiries: {
+        Row: {
+          booking_id: string | null
+          created_at: string
+          customer_id: string
+          customer_name: string
+          customer_phone: string
+          date: string
+          declined: boolean
+          duration: number
+          gender: string
+          id: string
+          price: number
+          salon_id: string
+          salon_name: string
+          service_id: string | null
+          service_name: string
+          staff_id: string | null
+          staff_name: string
+          start_time: string
+          unread_by_customer: boolean
+          unread_by_salon: boolean
+        }
+        Insert: {
+          booking_id?: string | null
+          created_at?: string
+          customer_id: string
+          customer_name: string
+          customer_phone: string
+          date: string
+          declined?: boolean
+          duration: number
+          gender: string
+          id?: string
+          price: number
+          salon_id: string
+          salon_name: string
+          service_id?: string | null
+          service_name: string
+          staff_id?: string | null
+          staff_name: string
+          start_time: string
+          unread_by_customer?: boolean
+          unread_by_salon?: boolean
+        }
+        Update: {
+          booking_id?: string | null
+          created_at?: string
+          customer_id?: string
+          customer_name?: string
+          customer_phone?: string
+          date?: string
+          declined?: boolean
+          duration?: number
+          gender?: string
+          id?: string
+          price?: number
+          salon_id?: string
+          salon_name?: string
+          service_id?: string | null
+          service_name?: string
+          staff_id?: string | null
+          staff_name?: string
+          start_time?: string
+          unread_by_customer?: boolean
+          unread_by_salon?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inquiries_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inquiries_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inquiries_salon_id_fkey"
+            columns: ["salon_id"]
+            isOneToOne: false
+            referencedRelation: "salons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inquiries_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inquiries_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invitations: {
         Row: {
           created_at: string
@@ -228,11 +393,44 @@ export type Database = {
           },
         ]
       }
+      messages: {
+        Row: {
+          created_at: string
+          id: number
+          inquiry_id: string
+          sender: string
+          text: string
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          inquiry_id: string
+          sender: string
+          text: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          inquiry_id?: string
+          sender?: string
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_inquiry_id_fkey"
+            columns: ["inquiry_id"]
+            isOneToOne: false
+            referencedRelation: "inquiries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           city: string
           created_at: string
           email: string
+          gender: string | null
           id: string
           name: string
           phone: string
@@ -243,6 +441,7 @@ export type Database = {
           city?: string
           created_at?: string
           email?: string
+          gender?: string | null
           id: string
           name?: string
           phone?: string
@@ -252,6 +451,7 @@ export type Database = {
           city?: string
           created_at?: string
           email?: string
+          gender?: string | null
           id?: string
           name?: string
           phone?: string
@@ -420,6 +620,7 @@ export type Database = {
           featured: boolean
           gallery: string[]
           id: string
+          lead_slots: number
           name: string
           phone: string
           published_at: string | null
@@ -443,6 +644,7 @@ export type Database = {
           featured?: boolean
           gallery?: string[]
           id?: string
+          lead_slots?: number
           name: string
           phone?: string
           published_at?: string | null
@@ -465,6 +667,7 @@ export type Database = {
           featured?: boolean
           gallery?: string[]
           id?: string
+          lead_slots?: number
           name?: string
           phone?: string
           published_at?: string | null
@@ -483,6 +686,7 @@ export type Database = {
           description: string
           duration: number
           id: string
+          instant: boolean | null
           name: string
           position: number
           price: number
@@ -494,6 +698,7 @@ export type Database = {
           description?: string
           duration: number
           id?: string
+          instant?: boolean | null
           name: string
           position?: number
           price: number
@@ -504,6 +709,7 @@ export type Database = {
           description?: string
           duration?: number
           id?: string
+          instant?: boolean | null
           name?: string
           position?: number
           price?: number
@@ -601,18 +807,29 @@ export type Database = {
     }
     Functions: {
       accept_invitation: { Args: { p_token: string }; Returns: string }
+      accept_inquiry: {
+        Args: {
+          p_date: string
+          p_duration: number
+          p_inquiry: string
+          p_price: number
+          p_time: string
+        }
+        Returns: undefined
+      }
+      add_half_hour: { Args: { p_id: string }; Returns: undefined }
       book_appointment: {
         Args: {
           p_date: string
           p_service: string
           p_staff: string
           p_time: string
-          p_type: Database["public"]["Enums"]["booking_type"]
         }
         Returns: {
           created_at: string
           customer_id: string | null
           customer_name: string
+          customer_phone: string
           date: string
           duration: number
           during: unknown
@@ -637,17 +854,23 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      busy_times: {
-        Args: { p_from: string; p_salon: string; p_to: string }
-        Returns: {
-          date: string
-          duration: number
-          staff_id: string
-          start_time: string
-        }[]
+      busy_times: { Args: { p_slug: string }; Returns: Json }
+      close_time: {
+        Args: { p_date: string; p_minutes: number; p_staff: string[] }
+        Returns: Database["public"]["Tables"]["bookings"]["Row"][]
       }
       create_invitation: { Args: { p_salon: string }; Returns: string }
+      decline_inquiry: {
+        Args: {
+          p_inquiry: string
+        }
+        Returns: undefined
+      }
       delete_my_account: { Args: never; Returns: undefined }
+      fill_time: {
+        Args: { p_date: string; p_staff: string; p_time: string }
+        Returns: string
+      }
       invitation_details: {
         Args: { p_token: string }
         Returns: {
@@ -655,6 +878,18 @@ export type Database = {
           owner_name: string
           salon_name: string
         }[]
+      }
+      mark_read: {
+        Args: {
+          p_inquiry: string
+        }
+        Returns: undefined
+      }
+      pay_offer: {
+        Args: {
+          p_booking: string
+        }
+        Returns: undefined
       }
       remove_owner_access: { Args: { p_salon: string }; Returns: undefined }
       reschedule_booking: {
@@ -664,6 +899,36 @@ export type Database = {
       save_salon: {
         Args: { p_enquiry?: string; p_salon: Json }
         Returns: string
+      }
+      save_salon_profile: {
+        Args: { p_profile: Json; p_salon: string }
+        Returns: undefined
+      }
+      save_service: {
+        Args: { p_salon: string; p_service: Json; p_staff: string[] }
+        Returns: string
+      }
+      save_staff: {
+        Args: { p_member: Json; p_salon: string; p_services: string[] }
+        Returns: string
+      }
+      send_inquiry: {
+        Args: {
+          p_date: string
+          p_gender: string
+          p_service: string
+          p_staff: string
+          p_text: string
+          p_time: string
+        }
+        Returns: Database["public"]["Tables"]["inquiries"]["Row"]
+      }
+      send_message: {
+        Args: {
+          p_inquiry: string
+          p_text: string
+        }
+        Returns: undefined
       }
       set_booking_status: {
         Args: {
@@ -683,6 +948,13 @@ export type Database = {
         Args: {
           p_salon: string
           p_status: Database["public"]["Enums"]["salon_status"]
+        }
+        Returns: undefined
+      }
+      walk_in: { Args: { p_staff: string }; Returns: string }
+      withdraw_offer: {
+        Args: {
+          p_inquiry: string
         }
         Returns: undefined
       }

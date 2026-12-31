@@ -1,23 +1,24 @@
 "use client";
 
-import { ArrowUpRight, CalendarHeart, MapPin, Zap } from "lucide-react";
+import { ArrowUpRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { lkr } from "@/lib/format";
+import type { PublicSalon } from "@/lib/types";
 import { Photo } from "./photo";
 import { startingPrice } from "./salon-card";
 import {
   ContactList,
   Gallery,
   HoursList,
+  isBookable,
+  isPreview,
   PreviewNote,
   ReviewList,
-  SalonUnavailable,
   ServiceMenu,
   TeamList,
-  useVisibleSalon,
 } from "./salon-sections";
-import { ButtonLink, PageSkeleton, Rating } from "./ui";
+import { ButtonLink, Rating } from "./ui";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="mt-14">
@@ -27,16 +28,14 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 /** The marketplace listing. The salon's own branded site is SalonSite. */
-export function SalonProfile({ id }: { id: string }) {
-  const { ready, salon, preview, bookable } = useVisibleSalon(id);
-  if (!salon) return ready ? <SalonUnavailable /> : <PageSkeleton />;
-
+export function SalonProfile({ salon }: { salon: PublicSalon }) {
+  const bookable = isBookable(salon);
   const from = startingPrice(salon);
   const bookHref = `/salons/${salon.id}/book`;
 
   return (
     <div className="wrap pb-20 pt-5">
-      {preview && (
+      {isPreview(salon) && (
         <div className="mb-4">
           <PreviewNote />
         </div>
@@ -102,16 +101,8 @@ export function SalonProfile({ id }: { id: string }) {
             ) : (
               <p className="mt-3 text-sm text-muted">Online booking isn&apos;t open yet.</p>
             )}
-            <p className="mt-4 flex gap-2 text-sm text-muted">
-              {salon.bookingMode === "auto" ? (
-                <>
-                  <Zap className="size-4 shrink-0 text-rose" /> Instant confirmation available
-                </>
-              ) : (
-                <>
-                  <CalendarHeart className="size-4 shrink-0 text-rose" /> The salon approves each booking
-                </>
-              )}
+            <p className="mt-4 text-sm text-muted">
+              Haircuts: pay and book now. Other services: send an inquiry first.
             </p>
             <h2 className="mb-3 mt-6 border-t border-line pt-6 font-display text-xl">Opening hours</h2>
             <HoursList salon={salon} />

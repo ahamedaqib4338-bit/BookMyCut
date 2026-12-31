@@ -1,4 +1,4 @@
-import type { Role } from "./types";
+import type { Gender, Role } from "./types";
 
 /** The signed-in person, as the server knows them. */
 export interface Viewer {
@@ -7,8 +7,11 @@ export interface Viewer {
   name: string;
   phone: string;
   city: string;
+  gender?: Gender;
   joinedOn: string;
   suspended: boolean;
+  /** Inquiries with a new reply, for a customer */
+  unread: number;
   role: Role;
   /** An administrator who has given a password but not yet the authenticator code. */
   needsCode: boolean;

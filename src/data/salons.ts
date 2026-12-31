@@ -22,7 +22,7 @@ const review = (author: string, rating: number, service: string, text: string): 
 });
 
 function build(
-  base: Omit<Salon, "services" | "staff" | "featured" | "status" | "email" | "reviews" | "theme" | "registrationNo" | "checks"> &
+  base: Omit<Salon, "services" | "leadSlots" | "staff" | "featured" | "status" | "email" | "reviews" | "theme" | "registrationNo" | "checks"> &
     Partial<Pick<Salon, "featured" | "status" | "reviews" | "theme" | "checks">>,
   serviceRows: ServiceRow[],
   staffRows: StaffRow[],
@@ -46,6 +46,7 @@ function build(
   }));
   return {
     featured: false,
+    leadSlots: 2,
     status: "approved",
     reviews: [],
     theme: "rose",
@@ -76,7 +77,6 @@ export const SALONS: Salon[] = [
       rating: 4.9,
       reviewCount: 214,
       featured: true,
-      bookingMode: "auto",
       registeredOn: "2026-02-11",
       hours: week("09:00", "19:00", [], ["10:00", "17:00"]),
       reviews: [
@@ -118,7 +118,6 @@ export const SALONS: Salon[] = [
       rating: 4.8,
       reviewCount: 326,
       featured: true,
-      bookingMode: "auto",
       registeredOn: "2026-01-20",
       hours: week("09:00", "20:00"),
       reviews: [
@@ -159,7 +158,6 @@ export const SALONS: Salon[] = [
       rating: 4.9,
       reviewCount: 187,
       featured: true,
-      bookingMode: "manual",
       registeredOn: "2026-02-28",
       hours: week("10:00", "20:00", [1]),
       reviews: [
@@ -200,7 +198,6 @@ export const SALONS: Salon[] = [
       rating: 5,
       reviewCount: 98,
       featured: true,
-      bookingMode: "manual",
       registeredOn: "2026-03-09",
       hours: week("07:00", "18:00", [2]),
       reviews: [
@@ -239,7 +236,6 @@ export const SALONS: Salon[] = [
       gallery: [IMG.hairWash, IMG.blowDry, IMG.barberCut, IMG.hairTools, IMG.curls],
       rating: 4.7,
       reviewCount: 152,
-      bookingMode: "auto",
       featured: true,
       registeredOn: "2026-03-22",
       hours: week("09:00", "18:30", [0]),
@@ -281,7 +277,6 @@ export const SALONS: Salon[] = [
       rating: 4.8,
       reviewCount: 131,
       featured: true,
-      bookingMode: "auto",
       registeredOn: "2026-04-02",
       hours: week("10:00", "19:00", [3]),
       reviews: [
@@ -321,7 +316,6 @@ export const SALONS: Salon[] = [
       gallery: [IMG.oilMassage, IMG.facial, IMG.hairWash, IMG.hotStones, IMG.roundBrush],
       rating: 4.6,
       reviewCount: 109,
-      bookingMode: "manual",
       registeredOn: "2026-04-18",
       hours: week("09:00", "20:00"),
       reviews: [
@@ -361,7 +355,6 @@ export const SALONS: Salon[] = [
       gallery: [IMG.pinkColour, IMG.curls, IMG.longHair, IMG.basinSmile, IMG.hairTools],
       rating: 4.9,
       reviewCount: 76,
-      bookingMode: "auto",
       registeredOn: "2026-05-06",
       hours: week("10:00", "18:00", [1]),
       reviews: [
@@ -397,7 +390,6 @@ export const SALONS: Salon[] = [
       gallery: [IMG.roundBrush, IMG.facial],
       rating: 0,
       reviewCount: 0,
-      bookingMode: "auto",
       status: "draft",
       checks: { registration: true, owner: true, premises: false },
       registeredOn: "2026-12-26",

@@ -2,6 +2,8 @@
 
 import { CalendarSearch } from "lucide-react";
 import { useState } from "react";
+import { isOfferLive } from "@/lib/availability";
+import { bookingRef } from "@/lib/bookings";
 import { formatDate, formatTime, lkr, todayKey } from "@/lib/format";
 import type { Booking, BookingStatus } from "@/lib/types";
 import { PageTitle } from "../dashboard-shell";
@@ -13,15 +15,16 @@ import { useOwnerSalon } from "./owner-shell";
 type Filter = "all" | BookingStatus;
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
-  { value: "pending", label: "Pending" },
+  { value: "pending", label: "Waiting for payment" },
   { value: "confirmed", label: "Confirmed" },
   { value: "completed", label: "Completed" },
   { value: "cancelled", label: "Cancelled" },
-  { value: "rejected", label: "Declined" },
 ];
 
 export function OwnerAppointments() {
-  const { salon, bookings } = useOwnerSalon();
+  const { salon, bookings: all } = useOwnerSalon();
+  // An offer that ran out was never a booking.
+  const bookings = all.filter((b) => b.status !== "pending" || isOfferLive(b));
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [date, setDate] = useState("");
@@ -30,7 +33,7 @@ export function OwnerAppointments() {
   const term = q.trim().toLowerCase();
   const matching = bookings.filter(
     (b) =>
-      (!term || `${b.customerName} ${b.serviceName} ${b.id}`.toLowerCase().includes(term)) &&
+      (!term || `${b.customerName} ${b.serviceName} ${bookingRef(b)}`.toLowerCase().includes(term)) &&
       (!date || b.date === date) &&
       (!staff || b.staffId === staff),
   );
@@ -48,7 +51,7 @@ export function OwnerAppointments() {
 
   return (
     <>
-      <PageTitle title="Appointments" />
+      <PageTitle title="All bookings" />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <input
           type="search"
@@ -104,7 +107,7 @@ export function OwnerAppointments() {
             { header: "Status", cell: (b) => <StatusBadge status={b.status} /> },
           ]}
           actions={(b) =>
-            b.status === "pending" || b.status === "confirmed" ? <BookingActions booking={b} /> : null
+            b.status === "confirmed" ? <BookingActions booking={b} /> : null
           }
         />
       ) : (
