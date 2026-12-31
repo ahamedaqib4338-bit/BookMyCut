@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { photoUrl } from "@/lib/photos";
 
-/** Unsplash resizes on its own CDN; other URLs (added by salon owners) are used as they are. */
+/** Unsplash resizes on its own CDN. Uploaded photos have two sizes. Links to other sites are used as they are. */
 const loader = ({ src, width }: { src: string; width: number }) =>
-  src.startsWith("https://images.unsplash.com/") ? `${src}?auto=format&fit=crop&q=70&w=${width}` : src;
+  src.startsWith("https://images.unsplash.com/") ? `${src}?auto=format&fit=crop&q=70&w=${width}` : photoUrl(src, width);
 
 export function Photo({
   src,

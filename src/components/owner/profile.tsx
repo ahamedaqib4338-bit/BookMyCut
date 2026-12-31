@@ -3,6 +3,7 @@
 import { Lock } from "lucide-react";
 import { useState } from "react";
 import { DAY_NAMES, isPhone } from "@/lib/format";
+import { tidyPhotos } from "@/lib/photos";
 import { hoursRow } from "@/lib/salon-rules";
 import { createClient } from "@/lib/supabase/client";
 import { PageTitle } from "../dashboard-shell";
@@ -40,15 +41,15 @@ export function OwnerProfile() {
           };
           setErrors(next);
           if (Object.values(next).some(Boolean)) return toast("Check the highlighted fields", "error");
-          setFailed(
-            await save(
-              createClient().rpc("save_salon_profile", {
-                p_salon: salon.dbId,
-                p_profile: { ...f, hours: hoursRow(hours), cover, gallery },
-              }),
-              "Salon profile saved",
-            ),
+          const problem = await save(
+            createClient().rpc("save_salon_profile", {
+              p_salon: salon.dbId,
+              p_profile: { ...f, hours: hoursRow(hours), cover, gallery },
+            }),
+            "Salon profile saved",
           );
+          setFailed(problem);
+          if (!problem) void tidyPhotos(salon.dbId, [salon.cover, ...salon.gallery], [cover, ...gallery]);
         }}
       >
         <section className="card p-6 shadow-card sm:p-8">
@@ -99,7 +100,7 @@ export function OwnerProfile() {
         </section>
         <section className="card p-6 shadow-card sm:p-8">
           <h2 className="mb-5 font-display text-2xl">Images</h2>
-          <ImageFields cover={cover} gallery={gallery} onCover={setCover} onGallery={setGallery} />
+          <ImageFields folder={salon.dbId} cover={cover} gallery={gallery} onCover={setCover} onGallery={setGallery} />
         </section>
         <FormError>{failed}</FormError>
         <Button type="submit" size="lg" disabled={busy}>

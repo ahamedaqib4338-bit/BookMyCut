@@ -13,7 +13,7 @@ npm run dev
 
 Open http://localhost:3000. Other scripts: `npm run lint`, `npm run typecheck`, `npm run build`.
 
-Photos load from Unsplash, so presenting needs an internet connection.
+Sample photos load from Unsplash and uploaded ones from Supabase, so presenting needs an internet connection.
 
 ## Logins
 
@@ -49,6 +49,7 @@ src/lib/types    Domain model
 src/lib/salon-rules  What a salon needs before it can go live
 src/lib/diary    Loads bookings, calendars and chats on the server
 src/lib/actions  The practice page's changes, in the browser
+src/lib/photos   Shrinks, uploads and clears salon photos
 src/lib/store    Reads and localStorage persistence
 src/lib/availability  Slot calculation
 ```
@@ -66,7 +67,7 @@ src/lib/availability  Slot calculation
 
 ## Supabase (in progress)
 
-Logins, the public salon pages, the admin website builder, owner editing, enquiries, bookings, the salon's calendar, inquiries and chats are real. Photo uploads and payment are not yet. They move over stage by stage: see [docs/supabase-plan.md](docs/supabase-plan.md).
+Logins, the public salon pages, the admin website builder, owner editing, enquiries, bookings, the salon's calendar, inquiries, chats and photo uploads are real. Payment is not yet. Progress and what is left: see [docs/supabase-plan.md](docs/supabase-plan.md).
 
 - `supabase/migrations` holds every table, access rule and function, in the order they were applied.
 - `supabase/seed.sql` loads the sample salons.

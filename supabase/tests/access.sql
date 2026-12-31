@@ -242,7 +242,23 @@ declare
     ['postgres','past visit kept without the name','select concat_ws('' '', status, customer_name) from public.bookings where id = ''c0000000-0000-4000-8000-000000000001''','completed Deleted customer'],
     ['postgres','phone number removed too','select count(*) from public.bookings where customer_name = ''Deleted customer'' and customer_phone <> ''''','0'],
     ['postgres','chats and unpaid offers are gone','select (select count(*) from public.inquiries where customer_name = ''ann'') + (select count(*) from public.messages m where not exists (select 1 from public.inquiries q where q.id = m.inquiry_id)) + (select count(*) from public.bookings where customer_name = ''Deleted customer'' and status = ''pending'')','0'],
-    ['ben','other customers are untouched','select (count(*) > 0)::text from public.bookings where customer_name = ''ben''','true']
+    ['ben','other customers are untouched','select (count(*) > 0)::text from public.bookings where customer_name = ''ben''','true'],
+    ['admin','a new salon keeps the id its photos use','select public.save_salon($json::jsonb || ''{"slug":"test-four","registrationNo":"PV-4","newId":"bbbbbbbb-0000-4000-8000-000000000001","services":[],"staff":[]}'')::text','bbbbbbbb-0000-4000-8000-000000000001'],
+    ['anon','cannot add a photo','insert into storage.objects (bucket_id, name) values (''salon-photos'', $sandali || ''/aaaaaaaa-0000-4000-8000-000000000001.jpg'')','!row-level security'],
+    ['ann','cannot add a photo','insert into storage.objects (bucket_id, name) values (''salon-photos'', $sandali || ''/aaaaaaaa-0000-4000-8000-000000000001.jpg'')','!row-level security'],
+    ['admin1','cannot add a photo without the code','insert into storage.objects (bucket_id, name) values (''salon-photos'', $sandali || ''/aaaaaaaa-0000-4000-8000-000000000001.jpg'')','!row-level security'],
+    ['owner','adds a photo to their salon','insert into storage.objects (bucket_id, name) values (''salon-photos'', $sandali || ''/aaaaaaaa-0000-4000-8000-000000000001.jpg'')',''],
+    ['owner','adds its small copy','insert into storage.objects (bucket_id, name) values (''salon-photos'', $sandali || ''/aaaaaaaa-0000-4000-8000-000000000001-small.jpg'')',''],
+    ['owner','cannot add to another salon','insert into storage.objects (bucket_id, name) values (''salon-photos'', $draft || ''/aaaaaaaa-0000-4000-8000-000000000001.jpg'')','!row-level security'],
+    ['owner','cannot use another name','insert into storage.objects (bucket_id, name) values (''salon-photos'', $sandali || ''/page.html'')','!row-level security'],
+    ['owner','cannot use a deeper folder','insert into storage.objects (bucket_id, name) values (''salon-photos'', $sandali || ''/x/aaaaaaaa-0000-4000-8000-000000000001.jpg'')','!row-level security'],
+    ['owner','cannot use other storage','insert into storage.objects (bucket_id, name) values (''other'', $sandali || ''/aaaaaaaa-0000-4000-8000-000000000001.jpg'')','!row-level security'],
+    ['admin','adds a photo to any salon','insert into storage.objects (bucket_id, name) values (''salon-photos'', $draft || ''/aaaaaaaa-0000-4000-8000-000000000002.jpg'')',''],
+    ['owner','lists only their own photos','select count(*)::text from storage.objects','2'],
+    ['ann','lists no photos','select count(*)::text from storage.objects','0'],
+    ['admin','lists every photo','select count(*)::text from storage.objects','3'],
+    ['postgres','fills the folder','insert into storage.objects (bucket_id, name) select ''salon-photos'', $sandali || ''/x'' || n from generate_series(1, 58) n',''],
+    ['owner','cannot add more than 60 files','insert into storage.objects (bucket_id, name) values (''salon-photos'', $sandali || ''/aaaaaaaa-0000-4000-8000-000000000003.jpg'')','!row-level security']
   ];
   sql text; ok boolean; token text := ''; oldtoken text := '';
 begin

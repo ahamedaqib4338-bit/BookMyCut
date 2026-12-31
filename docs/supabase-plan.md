@@ -66,7 +66,9 @@ An accepted inquiry becomes a pending booking that holds its time for 24 hours. 
 
 - One storage area for salon photos, with a folder per salon.
 - Everyone can view. Only that salon's owner and admins can add or remove.
-- JPG, PNG or WebP up to 5 MB, shrunk in the browser before upload so pages stay fast on slow connections.
+- JPG, PNG or WebP up to 25 MB. The browser shrinks each into two JPGs, 1600 and 640 pixels wide, before upload, so pages stay fast on slow connections. This also removes the location a phone hides in its photos.
+- A photo is deleted when a save takes it off the page. Uploads that were never saved are cleared by a later save, once they are a day old.
+- At most 30 photos per salon in storage, 9 of them on the page.
 
 ## Stages
 
@@ -74,7 +76,7 @@ Each stage is tested before the next one starts.
 
 1. **Database.** Create the project, tables, rules and sample data. Test each rule as a visitor, customer, owner and admin, including attempts to break them.
 2. **Logins.** Sign up, log in, password reset, owner invitations, admin codes, protected dashboards.
-3. **Salons.** Public pages (done), website builder (done), enquiries (done), owner editing (done) and photo uploads.
+3. **Salons.** Public pages (done), website builder (done), enquiries (done), owner editing (done) and photo uploads (done).
 4. **Bookings.** Live availability, booking, reschedule, cancel, the salon's calendar, inquiries, chat and the dashboard figures (done). Still needed:
    - A login for each barber that opens only their own calendar, and alerts for new bookings.
 5. **Go online.** Merge to `main`, host it, connect the domain and email, and remove the sample salons.

@@ -9,6 +9,7 @@ import { SERVICE_TEMPLATES } from "@/data/service-templates";
 import { THEMES, themeStyle } from "@/data/themes";
 import { isInstant } from "@/lib/availability";
 import { formatDuration, lkr, todayKey } from "@/lib/format";
+import { tidyPhotos } from "@/lib/photos";
 import { CHECKS, hoursRow, salonProblems, slugify, type Problem, type SalonKey } from "@/lib/salon-rules";
 import { createClient, problem } from "@/lib/supabase/client";
 import type { Json } from "@/lib/supabase/types";
@@ -101,6 +102,9 @@ const Panel = ({ title, note, children }: { title: string; note?: string; childr
 function SalonBuilder({ initial, all, enquiry }: { initial: AdminSalon; all: SalonKey[]; enquiry?: Enquiry }) {
   const router = useRouter();
   const [salon, setSalon] = useState(initial);
+  // A new salon gets its id here, so photos can be uploaded before the first save.
+  const [folder] = useState(() => initial.dbId || crypto.randomUUID());
+  const savedPhotos = useRef([initial.cover, ...initial.gallery]);
   const [slugTouched, setSlugTouched] = useState(false);
   const [step, setStep] = useState(0);
   const [tried, setTried] = useState<number[]>([]);
@@ -147,7 +151,7 @@ function SalonBuilder({ initial, all, enquiry }: { initial: AdminSalon; all: Sal
     setBusy(true);
     setFormError("");
     const supabase = createClient();
-    const saved = await supabase.rpc("save_salon", { p_salon: toRow(salon), p_enquiry: enquiry?.id });
+    const saved = await supabase.rpc("save_salon", { p_salon: { ...toRow(salon), newId: folder }, p_enquiry: enquiry?.id });
     const failed = (text: string) => {
       setBusy(false);
       setFormError(text);
@@ -162,6 +166,9 @@ function SalonBuilder({ initial, all, enquiry }: { initial: AdminSalon; all: Sal
     }
     setSalon({ ...salon, dbId: saved.data });
     setDirty(false);
+    const photos = [salon.cover, ...salon.gallery];
+    void tidyPhotos(folder, savedPhotos.current, photos);
+    savedPhotos.current = photos;
     if (publish) {
       const { error } = await supabase.rpc("set_salon_status", { p_salon: saved.data, p_status: "approved" });
       if (error) return failed(`Saved as a draft, but not published. ${problem(error)}`);
@@ -408,6 +415,7 @@ function SalonBuilder({ initial, all, enquiry }: { initial: AdminSalon; all: Sal
               </Panel>
               <Panel title="Photos">
                 <ImageFields
+                  folder={folder}
                   cover={salon.cover}
                   gallery={salon.gallery}
                   onCover={(cover) => set({ cover })}
